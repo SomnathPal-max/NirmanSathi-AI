@@ -37,10 +37,38 @@ export function estimateDataUrlBytes(dataUrl: string): number {
   return new TextEncoder().encode(dataUrl).length;
 }
 
+/** Compresses a rendered canvas into a JPEG data URL staying within maxBytes for Firestore. */
+export function compressCanvasToJpegDataUrl(
+  canvas: HTMLCanvasElement,
+  maxBytes = SAFE_IMAGE_DATA_URL_LIMIT
+): { dataUrl: string; base64Bytes: number; mimeType: 'image/jpeg' } {
+  const qualities = [0.84, 0.72, 0.58, 0.44, 0.32];
+  let bestDataUrl = '';
+  let bestBytes = 0;
+
+  for (const q of qualities) {
+    bestDataUrl = canvas.toDataURL('image/jpeg', q);
+    bestBytes = estimateDataUrlBytes(bestDataUrl);
+    if (bestBytes <= maxBytes) {
+      break;
+    }
+  }
+
+  if (bestBytes > maxBytes) {
+    throw new Error(`Compressed image (${bestBytes} bytes) still exceeds safe Firestore limit (${maxBytes} bytes).`);
+  }
+
+  return {
+    dataUrl: bestDataUrl,
+    base64Bytes: bestBytes,
+    mimeType: 'image/jpeg'
+  };
+}
+
 /** Shrinks an image file in the browser using an offscreen canvas until within Firestore limits. */
 export async function shrinkImageFile(
   file: File,
-  maxDim = 1024,
+  maxDim = 2000,
   maxBytes = SAFE_IMAGE_DATA_URL_LIMIT
 ): Promise<ShrunkImageResult> {
   const bitmap = await createImageBitmap(file);
@@ -57,24 +85,17 @@ export async function shrinkImageFile(
     ctx.fillRect(0, 0, target.width, target.height);
     ctx.drawImage(bitmap, 0, 0, target.width, target.height);
 
-    const qualities = [0.82, 0.7, 0.56, 0.42];
-    let bestDataUrl = '';
-    for (const q of qualities) {
-      bestDataUrl = canvas.toDataURL('image/jpeg', q);
-      if (estimateDataUrlBytes(bestDataUrl) <= maxBytes) {
-        break;
-      }
-    }
+    const compressed = compressCanvasToJpegDataUrl(canvas, maxBytes);
 
     return {
-      dataUrl: bestDataUrl,
+      dataUrl: compressed.dataUrl,
       originalBytes: file.size,
       originalWidth: bitmap.width,
       originalHeight: bitmap.height,
       width: target.width,
       height: target.height,
-      base64Bytes: estimateDataUrlBytes(bestDataUrl),
-      mimeType: 'image/jpeg'
+      base64Bytes: compressed.base64Bytes,
+      mimeType: compressed.mimeType
     };
   } finally {
     bitmap.close();

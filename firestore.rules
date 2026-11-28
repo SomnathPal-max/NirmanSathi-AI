@@ -61,6 +61,20 @@ service cloud.firestore {
     //   - createdAt: timestamp | ISO-8601 string (<= 64 chars) (required, immutable)
     //   - updatedAt: timestamp | ISO-8601 string (<= 64 chars) (required)
     //
+    // Collection: sessions/{sessionId}/projects/{projectId}/planFiles
+    // Document ID: {fileId}
+    // Fields:
+    //   - fileId: string (required, 1..128 chars, must equal fileId, immutable)
+    //   - projectId: string (required, 1..128 chars, must equal projectId, immutable)
+    //   - pageNumber: int (required, 1..6)
+    //   - mimeType: string (required, <= 64 chars, in ['image/jpeg', 'image/webp', 'image/png', 'application/pdf'])
+    //   - originalBytes: int (required, 0..104857600)
+    //   - shrunkBytes: int (required, 1..950000)
+    //   - widthPx: int (required, 1..6000)
+    //   - heightPx: int (required, 1..6000)
+    //   - dataUrl: string (required, 10..950000 chars/bytes, keeps doc < 1 MiB)
+    //   - uploadedAt: timestamp | ISO-8601 string (<= 64 chars) (required, immutable)
+    //
     // Collection: sessions/{sessionId}/dailyCounters
     // Document ID: {dateKey} (e.g., '2026-11-29', <= 16 chars)
     // Fields:
@@ -324,6 +338,63 @@ service cloud.firestore {
              isValidTimestampOrIsoString(data.updatedAt);
     }
 
+    function isValidPlanFile(data, projectId, fileId) {
+      return hasOnlyAllowedFields([
+               'fileId',
+               'projectId',
+               'pageNumber',
+               'mimeType',
+               'originalBytes',
+               'shrunkBytes',
+               'widthPx',
+               'heightPx',
+               'dataUrl',
+               'uploadedAt'
+             ]) &&
+             hasRequiredFields([
+               'fileId',
+               'projectId',
+               'pageNumber',
+               'mimeType',
+               'originalBytes',
+               'shrunkBytes',
+               'widthPx',
+               'heightPx',
+               'dataUrl',
+               'uploadedAt'
+             ]) &&
+             data.fileId is string &&
+             data.fileId.size() >= 1 &&
+             data.fileId.size() <= 128 &&
+             data.fileId == fileId &&
+             data.projectId is string &&
+             data.projectId.size() >= 1 &&
+             data.projectId.size() <= 128 &&
+             data.projectId == projectId &&
+             data.pageNumber is int &&
+             data.pageNumber >= 1 &&
+             data.pageNumber <= 6 &&
+             data.mimeType is string &&
+             data.mimeType.size() <= 64 &&
+             data.mimeType in ['image/jpeg', 'image/webp', 'image/png', 'application/pdf'] &&
+             data.originalBytes is int &&
+             data.originalBytes >= 0 &&
+             data.originalBytes <= 104857600 &&
+             data.shrunkBytes is int &&
+             data.shrunkBytes >= 1 &&
+             data.shrunkBytes <= 950000 &&
+             data.widthPx is int &&
+             data.widthPx >= 1 &&
+             data.widthPx <= 6000 &&
+             data.heightPx is int &&
+             data.heightPx >= 1 &&
+             data.heightPx <= 6000 &&
+             data.dataUrl is string &&
+             data.dataUrl.size() >= 10 &&
+             data.dataUrl.size() <= 950000 &&
+             isValidTimestampOrIsoString(data.uploadedAt);
+    }
+
     function isValidDailyCounter(data, sessionId, dateKey) {
       return hasOnlyAllowedFields([
                'sessionId',
@@ -417,6 +488,21 @@ service cloud.firestore {
                        isValidProject(request.resource.data, sessionId, projectId);
       allow delete: if isOwner(sessionId) &&
                        resource.data.sessionId == sessionId;
+    }
+
+    // Step 3 owner shrunk plan file pages (owner-private, strictly < 1 MiB per doc)
+    match /sessions/{sessionId}/projects/{projectId}/planFiles/{fileId} {
+      allow read: if isOwner(sessionId);
+      allow create: if isOwner(sessionId) &&
+                       isValidPlanFile(request.resource.data, projectId, fileId);
+      allow update: if isOwner(sessionId) &&
+                       resource.data.projectId == projectId &&
+                       resource.data.fileId == fileId &&
+                       areImmutableFieldsUnchanged(['fileId', 'projectId', 'uploadedAt']) &&
+                       isValidPlanFile(request.resource.data, projectId, fileId);
+      allow delete: if isOwner(sessionId) &&
+                       resource.data.projectId == projectId &&
+                       resource.data.fileId == fileId;
     }
 
     // Step 2 owner daily AI/API usage counters (owner-private)

@@ -1,0 +1,8 @@
+# Step 3 Notes — Upload and File Storage
+
+- **Built:** Browser PDF page-splitter & JPEG shrinker (`app/lib/pdfToImages.ts`, `app/lib/imageShrink.ts` using `pdfjs-dist` worker at `<= 2000 px` & `< 950 KB` Base64), Firestore `planFiles` + notes/location CRUD (`app/lib/planFiles.ts`), Web Speech API note dictation (`app/lib/speechNote.ts`), EN/HI/BN Step 3 upload UI & storage budget display (`app/App.tsx`, `app/i18n.ts`), and owner-scoped `planFiles` rules in `firestore.rules` (via `firestore-rules-author`).
+- **Verified:** `tsc --noEmit` (0 errors), `vitest run` (**20/20 tests passed** across 4 test files including `tests/step3.test.ts`), `vite build` (`10.83s`), and `1440×900` Playwright upload of `samples/sample-plan.pdf` (`Page 1 (2000×1414 px)`, shrunk from `1806.8 KB` to `375.8 KB Base64`, `0.0358% of 1 GiB`, 0 console/page errors, EN/HI/BN screenshots + `step3-session-recording.webm`).
+- **Honest gaps / Needs Owner:**
+  1. `localhost:3000` has no Firebase env vars, so PDF splitting/shrinking ran cleanly in browser memory (showing honest local-preview notice); live Firestore `planFiles` persistence and cross-device refresh must be tested on `https://nirmansathi-ai.onrender.com/` after pushing Step 2 + Step 3 and publishing `firestore.rules` in Firebase Console (`Cloud Firestore → Rules`).
+  2. Speech dictation (`SpeechRecognition`) could not be exercised without a physical microphone/Chrome permission; Chrome desktop supports it while Safari/Firefox users use typing.
+  3. **For Step 4 & D5:** need Owner's `samples/plan-data.txt` (hand-written ground truth for `sample-plan.pdf`) and a second unseen sample plan to compare `gemini-3.8-flash` vs `gemini-4-hydrogen` (`5 RPM` limit).

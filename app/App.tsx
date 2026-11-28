@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PROJECT_LIMITS,
   type DailyUsageCounter,
   type Lang,
+  type PlanFileRecord,
   type ProjectLimits,
   type ProjectRecord
 } from '../contract/types';
@@ -15,12 +16,21 @@ import {
   getUtcDateKey
 } from './lib/limits';
 import {
+  computeProjectStorageSummary,
+  deletePlanFile,
+  listPlanFiles,
+  savePlanFiles,
+  updateProjectNotesAndLocation
+} from './lib/planFiles';
+import { preparePlanUploadPages } from './lib/pdfToImages';
+import {
   createProject,
   listProjects,
   loadDailyCounter,
   loadSessionMeta,
   saveSessionMeta
 } from './lib/projects';
+import { startNoteDictation, supportsSpeechDictation } from './lib/speechNote';
 
 const LOCAL_LANG_KEY = 'nirmansathi_lang';
 const LOCAL_CONSENT_KEY = 'nirmansathi_consent';
@@ -57,6 +67,8 @@ export default function App() {
 
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [planFiles, setPlanFiles] = useState<PlanFileRecord[]>([]);
+  const [localPreviewPages, setLocalPreviewPages] = useState<PlanFileRecord[]>([]);
   const [counter, setCounter] = useState<DailyUsageCounter>({
     sessionId: '',
     dateKey: getUtcDateKey(),
@@ -67,7 +79,12 @@ export default function App() {
   });
 
   const [bannerError, setBannerError] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [notesFeedback, setNotesFeedback] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dictating, setDictating] = useState(false);
+  const stopDictationRef = useRef<(() => void) | null>(null);
 
   // New project form state
   const [title, setTitle] = useState('');
@@ -79,7 +96,35 @@ export default function App() {
   const [familySize, setFamilySize] = useState('');
   const [builderNotes, setBuilderNotes] = useState('');
 
+  // Active project editable notes & location
+  const [activeLocationEdit, setActiveLocationEdit] = useState('');
+  const [activeNotesEdit, setActiveNotesEdit] = useState('');
+
   const sessionUid = firebase?.sessionUser?.uid || null;
+  const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
+
+  useEffect(() => {
+    if (activeProject) {
+      setActiveLocationEdit(activeProject.uploadLocation || '');
+      setActiveNotesEdit(activeProject.builderNotes || '');
+    }
+  }, [activeProject]);
+
+  const loadFilesForProject = useCallback(
+    async (bundle: FirebaseBundle, projId: string | null) => {
+      if (!bundle.configured || !bundle.db || !bundle.sessionUser || !projId) {
+        setPlanFiles([]);
+        return;
+      }
+      try {
+        const files = await listPlanFiles(bundle.db, bundle.sessionUser.uid, projId);
+        setPlanFiles(files);
+      } catch (err) {
+        setUploadError(formatLimitOrErrorMessage(classifyError(err), lang));
+      }
+    },
+    [lang]
+  );
 
   const refreshWorkspace = useCallback(
     async (bundle: FirebaseBundle) => {
@@ -99,14 +144,18 @@ export default function App() {
           }
         }
         setProjects(list);
-        setSelectedProjectId((prev) => prev || list[0]?.projectId || null);
+        const chosenId = selectedProjectId && list.some((p) => p.projectId === selectedProjectId)
+          ? selectedProjectId
+          : list[0]?.projectId || null;
+        setSelectedProjectId(chosenId);
         setCounter(daily);
         setBannerError(null);
+        await loadFilesForProject(bundle, chosenId);
       } catch (err) {
         setBannerError(formatLimitOrErrorMessage(classifyError(err), lang));
       }
     },
-    [lang]
+    [lang, selectedProjectId, loadFilesForProject]
   );
 
   useEffect(() => {
@@ -143,7 +192,16 @@ export default function App() {
           authNotice: null
         });
       });
-  }, [refreshWorkspace]);
+  }, []);
+
+  const handleSelectProject = async (projId: string) => {
+    setSelectedProjectId(projId);
+    setUploadError(null);
+    setNotesFeedback(null);
+    if (firebase) {
+      await loadFilesForProject(firebase, projId);
+    }
+  };
 
   const handleLanguageChange = async (nextLang: Lang) => {
     setLang(nextLang);
@@ -160,7 +218,7 @@ export default function App() {
           consentAcceptedAt: consentAccepted ? new Date().toISOString() : null
         });
       } catch {
-        // non-fatal preference sync error
+        // non-fatal preference sync
       }
     }
   };
@@ -229,6 +287,7 @@ export default function App() {
       );
       setProjects((prev) => [created, ...prev]);
       setSelectedProjectId(created.projectId);
+      setPlanFiles([]);
       setTitle('');
       setUploadLocation('');
       setPlotSizeSqM('');
@@ -247,7 +306,136 @@ export default function App() {
     }
   };
 
-  const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
+  const shownFiles = firebase?.configured && activeProject ? planFiles : localPreviewPages;
+  const remainingPageSlots = Math.max(0, limits.maxPlanPagesPerProject - shownFiles.length);
+  const storageSummary = computeProjectStorageSummary(shownFiles, limits.maxPlanPagesPerProject);
+
+  const handlePlanFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploadError(null);
+    if (remainingPageSlots <= 0) {
+      setUploadError(t.pageCapReachedMsg);
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const prepared = await preparePlanUploadPages(file, {
+        maxDim: 2000,
+        remainingSlots: remainingPageSlots,
+        onProgress: (page, total) => setUploadProgress(`${t.processingPage} ${page} / ${total}...`)
+      });
+
+      if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+        const saved = await savePlanFiles(
+          firebase.db,
+          sessionUid,
+          activeProject.projectId,
+          prepared,
+          planFiles.length,
+          limits.maxPlanPagesPerProject
+        );
+        setPlanFiles((prev) => [...prev, ...saved]);
+      } else {
+        const startNum = localPreviewPages.length;
+        const previewRecords: PlanFileRecord[] = prepared.map((p, idx) => ({
+          fileId: `local_${startNum + idx + 1}_${Date.now()}`,
+          projectId: activeProject?.projectId || 'local-preview',
+          pageNumber: startNum + idx + 1,
+          mimeType: p.mimeType,
+          originalBytes: p.originalBytes,
+          shrunkBytes: p.shrunkBytes,
+          widthPx: p.widthPx,
+          heightPx: p.heightPx,
+          dataUrl: p.dataUrl,
+          uploadedAt: new Date().toISOString()
+        }));
+        setLocalPreviewPages((prev) => [...prev, ...previewRecords]);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.startsWith('PDF_TOO_MANY_PAGES') || msg.startsWith('PAGE_LIMIT_EXCEEDED')) {
+        setUploadError(t.tooManyPagesErr);
+      } else {
+        setUploadError(msg || formatLimitOrErrorMessage(classifyError(err), lang));
+      }
+    } finally {
+      setUploadProgress(null);
+      setBusy(false);
+    }
+  };
+
+  const handleDeletePage = async (fileId: string) => {
+    setUploadError(null);
+    if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+      try {
+        await deletePlanFile(firebase.db, sessionUid, activeProject.projectId, fileId);
+        setPlanFiles((prev) => prev.filter((f) => f.fileId !== fileId));
+      } catch (err) {
+        setUploadError(formatLimitOrErrorMessage(classifyError(err), lang));
+      }
+    } else {
+      setLocalPreviewPages((prev) => prev.filter((f) => f.fileId !== fileId));
+    }
+  };
+
+  const handleSaveNotesAndLocation = async () => {
+    setNotesFeedback(null);
+    setUploadError(null);
+    if (!firebase?.configured || !firebase.db || !sessionUid || !activeProject) {
+      setUploadError(formatLimitOrErrorMessage('firebase_unconfigured', lang));
+      return;
+    }
+    setBusy(true);
+    try {
+      await updateProjectNotesAndLocation(firebase.db, sessionUid, activeProject.projectId, {
+        uploadLocation: activeLocationEdit || null,
+        builderNotes: activeNotesEdit
+      });
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.projectId === activeProject.projectId
+            ? {
+                ...p,
+                uploadLocation: activeLocationEdit.trim() || null,
+                builderNotes: activeNotesEdit.trim()
+              }
+            : p
+        )
+      );
+      setNotesFeedback(t.notesSavedMsg);
+    } catch (err) {
+      setUploadError(formatLimitOrErrorMessage(classifyError(err), lang));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleDictation = () => {
+    if (dictating) {
+      stopDictationRef.current?.();
+      stopDictationRef.current = null;
+      setDictating(false);
+      return;
+    }
+    setUploadError(null);
+    setDictating(true);
+    stopDictationRef.current = startNoteDictation(
+      lang,
+      (transcript) => {
+        setActiveNotesEdit((prev) => (prev ? `${prev.trim()} ${transcript}` : transcript));
+      },
+      (err) => setUploadError(err),
+      () => {
+        stopDictationRef.current = null;
+        setDictating(false);
+      }
+    );
+  };
+
   const projectLimitReached = !canCreateProject(projects.length, limits);
 
   return (
@@ -356,7 +544,7 @@ export default function App() {
                       key={proj.projectId}
                       type="button"
                       className={`project-item ${proj.projectId === selectedProjectId ? 'selected' : ''}`}
-                      onClick={() => setSelectedProjectId(proj.projectId)}
+                      onClick={() => handleSelectProject(proj.projectId)}
                     >
                       <div style={{ fontWeight: 700 }}>{proj.title}</div>
                       <div className="muted">
@@ -496,45 +684,135 @@ export default function App() {
 
           <div className="stack-col">
             <section className="card">
-              <h2>{t.activeProjectHeading}</h2>
-              {!activeProject ? (
-                <p className="muted" style={{ margin: 0 }}>
+              <h2>{t.uploadHeading}</h2>
+              {!activeProject && (
+                <p className="muted" style={{ marginTop: 0 }}>
                   {t.noActiveProject}
                 </p>
-              ) : (
-                <div data-testid="active-project-details">
-                  <h3 style={{ margin: '0 0 8px 0' }}>{activeProject.title}</h3>
-                  <div className="status-row">
-                    <span>{t.cityLabel}</span>
-                    <strong>{activeProject.city}</strong>
-                  </div>
-                  {activeProject.uploadLocation && (
-                    <div className="status-row">
-                      <span>{t.uploadLocationLabel}</span>
-                      <strong>{activeProject.uploadLocation}</strong>
-                    </div>
-                  )}
-                  <div className="status-row">
-                    <span>{t.floorsLabel}</span>
-                    <strong>
-                      {activeProject.needs.floors} {t.unitFloors}
-                    </strong>
-                  </div>
-                  {activeProject.needs.plotSizeSqM && (
-                    <div className="status-row">
-                      <span>{t.plotSizeLabel}</span>
-                      <strong>
-                        {activeProject.needs.plotSizeSqM} {t.unitSqM}
-                      </strong>
-                    </div>
-                  )}
-                  {activeProject.builderNotes && (
-                    <p className="muted" style={{ marginTop: 10 }}>
-                      {activeProject.builderNotes}
-                    </p>
-                  )}
+              )}
+
+              {!firebase?.configured && (
+                <div className="warning-box" data-testid="local-preview-warning">
+                  {t.localPreviewWarning}
                 </div>
               )}
+
+              <label className="field-label">
+                {t.uploadPrompt}
+                <input
+                  type="file"
+                  accept="application/pdf,image/*"
+                  onChange={handlePlanFileUpload}
+                  disabled={busy || remainingPageSlots <= 0 || (Boolean(firebase?.configured) && !activeProject)}
+                  data-testid="plan-upload-input"
+                  style={{ display: 'block', marginTop: 8, width: '100%' }}
+                />
+              </label>
+              <p className="muted" style={{ margin: '6px 0 0' }}>
+                {t.uploadHelp}
+              </p>
+
+              {uploadProgress && (
+                <div className="info-box" data-testid="upload-progress">
+                  {uploadProgress}
+                </div>
+              )}
+              {uploadError && (
+                <div className="error-box" data-testid="upload-error">
+                  {uploadError}
+                </div>
+              )}
+
+              <div className="field-grid" style={{ marginTop: 12 }}>
+                <label className="field-label" style={{ marginTop: 0 }}>
+                  {t.uploadLocationLabel}
+                  <input
+                    type="text"
+                    className="input-text"
+                    value={activeLocationEdit}
+                    onChange={(e) => setActiveLocationEdit(e.target.value)}
+                    placeholder={t.uploadLocationPlaceholder}
+                    maxLength={120}
+                  />
+                </label>
+                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                  {supportsSpeechDictation() && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-inline"
+                      onClick={handleToggleDictation}
+                    >
+                      {dictating ? t.stopSpeakBtn : t.speakNoteBtn}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-inline"
+                    onClick={handleSaveNotesAndLocation}
+                    disabled={busy || !activeProject}
+                    data-testid="save-notes-btn"
+                  >
+                    {t.saveNotesBtn}
+                  </button>
+                </div>
+              </div>
+
+              <label className="field-label">
+                {t.builderNotesLabel}
+                <textarea
+                  className="textarea-text"
+                  value={activeNotesEdit}
+                  onChange={(e) => setActiveNotesEdit(e.target.value)}
+                  placeholder={t.builderNotesPlaceholder}
+                  maxLength={2000}
+                />
+              </label>
+
+              {notesFeedback && <div className="success-box">{notesFeedback}</div>}
+
+              <div style={{ marginTop: 14 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <strong>
+                    {t.savedPagesHeading} ({storageSummary.pageCount}/{storageSummary.maxPages})
+                  </strong>
+                  <span className="muted" data-testid="storage-summary">
+                    {t.storageUsedLabel}: {(storageSummary.totalShrunkBytes / 1024).toFixed(1)} KB (
+                    {storageSummary.percentOfTotalFreeDb}% of 1 GiB)
+                  </span>
+                </div>
+
+                {shownFiles.length === 0 ? (
+                  <p className="muted">{t.noPagesYet}</p>
+                ) : (
+                  <div className="pages-grid" data-testid="uploaded-pages-grid">
+                    {shownFiles.map((file) => (
+                      <div key={file.fileId} className="page-card" data-testid="uploaded-page-card">
+                        <img
+                          className="page-thumb"
+                          src={file.dataUrl}
+                          alt={`Plan page ${file.pageNumber}`}
+                        />
+                        <div style={{ marginTop: 8, fontWeight: 600 }}>
+                          Page {file.pageNumber} ({file.widthPx}×{file.heightPx} px)
+                        </div>
+                        <div className="muted">
+                          {(file.shrunkBytes / 1024).toFixed(1)} KB Base64 (from{' '}
+                          {(file.originalBytes / 1024).toFixed(1)} KB)
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-secondary btn-inline"
+                          style={{ marginTop: 8, width: '100%' }}
+                          onClick={() => handleDeletePage(file.fileId)}
+                        >
+                          {t.deletePageBtn}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <div className="info-box">{t.nextStepNote}</div>
             </section>
 
