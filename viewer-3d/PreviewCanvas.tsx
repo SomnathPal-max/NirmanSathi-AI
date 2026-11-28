@@ -29,31 +29,39 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
   unsupportedMessage
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frameHookRef = useRef<(() => void) | null>(null);
   const [canRecord, setCanRecord] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [clip, setClip] = useState<RecordedClipInfo | null>(null);
   const [recordError, setRecordError] = useState<string | null>(null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const displayCanvas = canvasRef.current;
+    if (!displayCanvas) return;
 
-    setCanRecord(supportsCanvasRecording(canvas));
+    setCanRecord(supportsCanvasRecording(displayCanvas));
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const ctx2d = displayCanvas.getContext('2d');
+    const glCanvas = document.createElement('canvas');
+    const renderer = new THREE.WebGLRenderer({
+      canvas: glCanvas,
+      antialias: true,
+      preserveDrawingBuffer: true
+    });
+    renderer.setPixelRatio(1);
     renderer.shadowMap.enabled = true;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xdbeafe);
 
-    const camera = new THREE.PerspectiveCamera(50, 4 / 3, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(50, 16 / 10, 0.1, 100);
     const ambient = new THREE.AmbientLight(0xffffff, 0.65);
     scene.add(ambient);
 
     const sun = new THREE.DirectionalLight(0xfffbeb, 1.4);
     sun.position.set(6, 8, 5);
     sun.castShadow = true;
+    sun.shadow.mapSize.set(512, 512);
     scene.add(sun);
 
     const ground = new THREE.Mesh(
@@ -68,10 +76,13 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
     scene.add(room);
 
     const resize = () => {
-      const parent = canvas.parentElement;
+      const parent = displayCanvas.parentElement;
       if (!parent) return;
-      const w = parent.clientWidth || 320;
-      const h = Math.round((w * 3) / 4);
+      const rawW = parent.clientWidth || 480;
+      const w = Math.max(320, rawW & ~1);
+      const h = Math.max(200, Math.round((w * 10) / 16) & ~1);
+      displayCanvas.width = w;
+      displayCanvas.height = h;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
@@ -86,6 +97,10 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
       camera.position.set(Math.sin(t) * 6.5, 3.2, Math.cos(t) * 6.5);
       camera.lookAt(0, 1.2, 0);
       renderer.render(scene, camera);
+      if (ctx2d) {
+        ctx2d.drawImage(glCanvas, 0, 0, displayCanvas.width, displayCanvas.height);
+      }
+      frameHookRef.current?.();
       rafId = requestAnimationFrame(renderLoop);
     };
     rafId = requestAnimationFrame(renderLoop);
@@ -121,6 +136,25 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
         ? new MediaRecorder(stream, { mimeType })
         : new MediaRecorder(stream);
 
+      let framesCaptured = 0;
+      const startedAt = performance.now();
+      let stopScheduled = false;
+
+      const maybeStop = () => {
+        if (stopScheduled || recorder.state === 'inactive') return;
+        const elapsed = performance.now() - startedAt;
+        if (elapsed >= 4000 && framesCaptured >= 30) {
+          stopScheduled = true;
+          frameHookRef.current = null;
+          recorder.stop();
+        }
+      };
+
+      frameHookRef.current = () => {
+        framesCaptured += 1;
+        maybeStop();
+      };
+
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
           chunks.push(ev.data);
@@ -128,31 +162,44 @@ export const PreviewCanvas: React.FC<PreviewCanvasProps> = ({
       };
 
       recorder.onstop = () => {
+        frameHookRef.current = null;
+        stream.getTracks().forEach((track) => track.stop());
         const finalMime = recorder.mimeType || mimeType || 'video/webm';
         const blob = new Blob(chunks, { type: finalMime });
+        setIsRecording(false);
+
+        if (blob.size === 0) {
+          setRecordError('Recorded video was empty (0 bytes). Try again in a hardware-accelerated tab.');
+          return;
+        }
+
         const url = URL.createObjectURL(blob);
         const extension = finalMime.includes('mp4') ? 'mp4' : 'webm';
         setClip((prev) => {
           if (prev?.url) URL.revokeObjectURL(prev.url);
           return { url, mimeType: finalMime, bytes: blob.size, extension };
         });
-        setIsRecording(false);
-        stream.getTracks().forEach((track) => track.stop());
       };
 
       recorder.onerror = () => {
+        frameHookRef.current = null;
+        stream.getTracks().forEach((track) => track.stop());
         setRecordError('MediaRecorder encountered an error while capturing the canvas.');
         setIsRecording(false);
       };
 
       setIsRecording(true);
       recorder.start(250);
+
       window.setTimeout(() => {
-        if (recorder.state !== 'inactive') {
+        if (!stopScheduled && recorder.state !== 'inactive') {
+          stopScheduled = true;
+          frameHookRef.current = null;
           recorder.stop();
         }
-      }, 4000);
+      }, 8000);
     } catch (err) {
+      frameHookRef.current = null;
       setRecordError(err instanceof Error ? err.message : 'Recording failed to start.');
       setIsRecording(false);
     }

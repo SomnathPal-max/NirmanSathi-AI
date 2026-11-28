@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 
 const PREFERRED_MIME_TYPES = [
-  'video/webm;codecs=vp9',
   'video/webm;codecs=vp8',
   'video/webm',
-  'video/mp4'
+  'video/mp4',
+  'video/webm;codecs=vp9'
 ];
 
 /** Checks whether the current browser supports canvas stream recording. */

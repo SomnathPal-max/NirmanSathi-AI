@@ -8,6 +8,7 @@
     "build": "vite build",
     "start": "tsx server/index.ts --production",
     "test": "vitest run",
+    "test:browser": "node tests/verify-day0-browser.mjs",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -24,6 +25,7 @@
     "@types/react-dom": "^19.0.4",
     "@types/three": "^0.174.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "playwright": "^1.65.1",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
