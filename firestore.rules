@@ -1,0 +1,183 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following owner-scoped data structures:
+    //
+    // Collection: users/{userId}/smokeTests
+    // Document ID: {testId} (auto-generated or client-specified ID)
+    // Fields:
+    //   - ownerUid: string (required, must equal userId and request.auth.uid, immutable)
+    //   - note: string (required, 0..500 chars)
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (optional)
+    //   - imageBase64: string (optional, 0..950000 chars/bytes for ASCII base64, keeps doc < 1 MiB)
+    //   - imageMimeType: string (optional, <= 64 chars, in ['image/webp', 'image/jpeg', 'image/png'])
+    //   - imageBytes: int (optional, 0..950000)
+    //
+    // Collection: users/{userId}/profile
+    // Document ID: {docId} (e.g., 'main')
+    // Fields:
+    //   - ownerUid: string (required, must equal userId and request.auth.uid, immutable)
+    //   - createdAt: timestamp (required, immutable)
+    //   - updatedAt: timestamp (optional)
+    //   - displayName: string (optional, 1..100 chars)
+    //   - email: string (optional, valid email format, <= 254 chars)
+    //   - language: string (optional, in ['en', 'hi', 'bn'])
+    //   - consentAccepted: bool (optional)
+    //   - consentAcceptedAt: timestamp (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+    // Deny all reads and writes unless explicitly matched and permitted below.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from a signed-in Firebase Auth user.
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the signed-in user matches the {userId} path segment.
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate that all required fields exist in the resulting document.
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that no unexpected or extraneous fields exist in the resulting document.
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Ensure immutable fields are not added, removed, or changed on update.
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate an optional string field when present.
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+             (request.resource.data[field] is string &&
+              request.resource.data[field].size() >= minLen &&
+              request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate an optional timestamp field when present.
+    function isValidOptionalTimestamp(field) {
+      return !(field in request.resource.data) ||
+             request.resource.data[field] is timestamp;
+    }
+
+    // Validate email format and RFC length ceiling.
+    function isValidEmail(email) {
+      return email is string &&
+             email.size() <= 254 &&
+             email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators (Called on both create and update)
+    // ===============================================================
+
+    function isValidSmokeTest(data, userId) {
+      return hasOnlyAllowedFields([
+               'ownerUid',
+               'note',
+               'createdAt',
+               'updatedAt',
+               'imageBase64',
+               'imageMimeType',
+               'imageBytes'
+             ]) &&
+             hasRequiredFields(['ownerUid', 'note', 'createdAt']) &&
+             data.ownerUid is string &&
+             data.ownerUid == userId &&
+             data.ownerUid == request.auth.uid &&
+             data.note is string &&
+             data.note.size() <= 500 &&
+             data.createdAt is timestamp &&
+             isValidOptionalTimestamp('updatedAt') &&
+             isValidOptionalString('imageBase64', 0, 950000) &&
+             (!('imageMimeType' in data) ||
+               (data.imageMimeType is string &&
+                data.imageMimeType.size() <= 64 &&
+                data.imageMimeType in ['image/webp', 'image/jpeg', 'image/png'])) &&
+             (!('imageBytes' in data) ||
+               (data.imageBytes is int &&
+                data.imageBytes >= 0 &&
+                data.imageBytes <= 950000));
+    }
+
+    function isValidProfile(data, userId) {
+      return hasOnlyAllowedFields([
+               'ownerUid',
+               'displayName',
+               'email',
+               'language',
+               'consentAccepted',
+               'consentAcceptedAt',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields(['ownerUid', 'createdAt']) &&
+             data.ownerUid is string &&
+             data.ownerUid == userId &&
+             data.ownerUid == request.auth.uid &&
+             isValidOptionalString('displayName', 1, 100) &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             (!('language' in data) ||
+               (data.language is string &&
+                data.language in ['en', 'hi', 'bn'])) &&
+             (!('consentAccepted' in data) || data.consentAccepted is bool) &&
+             isValidOptionalTimestamp('consentAcceptedAt') &&
+             data.createdAt is timestamp &&
+             isValidOptionalTimestamp('updatedAt');
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Day 0 smoke-test records (owner-private)
+    match /users/{userId}/smokeTests/{testId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidSmokeTest(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+                       resource.data.ownerUid == userId &&
+                       areImmutableFieldsUnchanged(['ownerUid', 'createdAt']) &&
+                       isValidSmokeTest(request.resource.data, userId);
+      allow delete: if isOwner(userId) &&
+                       resource.data.ownerUid == userId;
+    }
+
+    // Owner profile & preferences (owner-private, contains PII)
+    match /users/{userId}/profile/{docId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+                       isValidProfile(request.resource.data, userId);
+      allow update: if isOwner(userId) &&
+                       resource.data.ownerUid == userId &&
+                       areImmutableFieldsUnchanged(['ownerUid', 'createdAt']) &&
+                       isValidProfile(request.resource.data, userId);
+      allow delete: if isOwner(userId) &&
+                       resource.data.ownerUid == userId;
+    }
+  }
+}

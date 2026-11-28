@@ -1,0 +1,17 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+build/
+.vite/
+
+# Environment and secret files (never commit keys)
+.env
+.env.*
+*.pem
+*.key
+serviceAccountKey*.json
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.log
