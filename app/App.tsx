@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PROJECT_LIMITS,
   type DailyUsageCounter,
+  type Finding,
   type Lang,
   type PlanData,
   type PlanFileRecord,
@@ -9,9 +10,13 @@ import {
   type ProjectLimits,
   type ProjectRecord
 } from '../contract/types';
+import { formatFindingsWithTemplate, runDeterministicRuleChecks } from '../rule-engine';
+import { loadKnowledgeSetInBrowser } from '../rule-engine/knowledgeBrowser';
 import { PlanConfirmPanel } from './components/PlanConfirmPanel';
 import { RuleCheckPanel } from './components/RuleCheckPanel';
 import { COPY } from './i18n';
+import { requestFriendlyFindings } from './lib/findingsClient';
+import { listFindingsForVersion, saveFindingsForVersion } from './lib/findingsStore';
 import { initFirebaseFromServer, type FirebaseBundle } from './lib/firebase';
 import {
   canConsumeDailyStep,
@@ -122,6 +127,12 @@ export default function App() {
   const [draftPlan, setDraftPlan] = useState<PlanData | null>(null);
   const [draftConfirmed, setDraftConfirmed] = useState(false);
   const [versions, setVersions] = useState<PlanVersion[]>([]);
+  const [persistedFindings, setPersistedFindings] = useState<Finding[]>([]);
+  const [phrasingBusy, setPhrasingBusy] = useState(false);
+  const [findingsNoticeKind, setFindingsNoticeKind] = useState<'template' | 'ai' | 'limit_template'>(
+    'template'
+  );
+  const [findingsAiUsed, setFindingsAiUsed] = useState(false);
 
   const sessionUid = firebase?.sessionUser?.uid || null;
   const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
@@ -138,6 +149,7 @@ export default function App() {
       if (!bundle.configured || !bundle.db || !bundle.sessionUser || !projId) {
         setPlanFiles([]);
         setVersions([]);
+        setPersistedFindings([]);
         return;
       }
       try {
@@ -150,10 +162,20 @@ export default function App() {
         if (vers.length > 0) {
           setDraftPlan(vers[0].planData);
           setDraftConfirmed(true);
+          const loadedFindings = await listFindingsForVersion(
+            bundle.db,
+            bundle.sessionUser.uid,
+            projId,
+            vers[0].versionId
+          );
+          setPersistedFindings(loadedFindings);
         } else {
           setDraftPlan(null);
           setDraftConfirmed(false);
+          setPersistedFindings([]);
         }
+        setFindingsNoticeKind('template');
+        setFindingsAiUsed(false);
       } catch (err) {
         setUploadError(formatLimitOrErrorMessage(classifyError(err), lang));
       }
@@ -568,6 +590,21 @@ export default function App() {
             reason
           }
         );
+        const areaStr = activeLocationEdit || activeProject.uploadLocation || activeProject.city || city;
+        const summary = runDeterministicRuleChecks(saved, loadKnowledgeSetInBrowser(areaStr), {
+          locationLabel: areaStr
+        });
+        const initialFindings = formatFindingsWithTemplate(summary.findings, lang);
+        const savedFindings = await saveFindingsForVersion(
+          firebase.db,
+          sessionUid,
+          activeProject.projectId,
+          saved.versionId,
+          initialFindings
+        );
+        setPersistedFindings(savedFindings);
+        setFindingsAiUsed(false);
+        setFindingsNoticeKind('template');
         setVersions((prev) => [saved, ...prev]);
         setProjects((prev) =>
           prev.map((p) =>
@@ -583,6 +620,13 @@ export default function App() {
           existingVersionCount: versions.length,
           reason
         });
+        const areaStr = activeLocationEdit || city;
+        const summary = runDeterministicRuleChecks(localVer, loadKnowledgeSetInBrowser(areaStr), {
+          locationLabel: areaStr
+        });
+        setPersistedFindings(formatFindingsWithTemplate(summary.findings, lang));
+        setFindingsAiUsed(false);
+        setFindingsNoticeKind('template');
         setVersions((prev) => [localVer, ...prev]);
       }
       setDraftConfirmed(true);
@@ -595,6 +639,47 @@ export default function App() {
       }
     } finally {
       setConfirmBusy(false);
+    }
+  };
+
+  const handlePolishFindings = async (baseFindings: Finding[]) => {
+    if (!canConsumeDailyStep(counter, 'finding_words', limits)) {
+      setPersistedFindings(formatFindingsWithTemplate(baseFindings, lang));
+      setFindingsAiUsed(false);
+      setFindingsNoticeKind('limit_template');
+      return;
+    }
+
+    setPhrasingBusy(true);
+    try {
+      const res = await requestFriendlyFindings(baseFindings, lang);
+      const currentVer = versions[0];
+
+      if (firebase?.configured && firebase.db && sessionUid && activeProject && currentVer) {
+        await saveFindingsForVersion(
+          firebase.db,
+          sessionUid,
+          activeProject.projectId,
+          currentVer.versionId,
+          res.findings
+        );
+        if (!res.usedFallback) {
+          try {
+            const nextCounter = await incrementDailyCounter(firebase.db, sessionUid, 'finding_words');
+            setCounter(nextCounter);
+          } catch {
+            setCounter((prev) => ({ ...prev, findingWordsUsed: prev.findingWordsUsed + 1 }));
+          }
+        }
+      } else if (!res.usedFallback) {
+        setCounter((prev) => ({ ...prev, findingWordsUsed: prev.findingWordsUsed + 1 }));
+      }
+
+      setPersistedFindings(res.findings);
+      setFindingsAiUsed(!res.usedFallback);
+      setFindingsNoticeKind(res.usedFallback ? 'template' : 'ai');
+    } finally {
+      setPhrasingBusy(false);
     }
   };
 
@@ -1049,10 +1134,16 @@ export default function App() {
 
         <RuleCheckPanel
           t={t}
+          lang={lang}
           latestConfirmedVersion={versions[0] || null}
           areaQuery={
             activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
           }
+          persistedFindings={persistedFindings}
+          phrasingBusy={phrasingBusy}
+          findingsNoticeKind={findingsNoticeKind}
+          findingsAiUsed={findingsAiUsed}
+          onPolishFindings={handlePolishFindings}
         />
         </>
       )}

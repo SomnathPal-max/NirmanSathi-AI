@@ -124,6 +124,14 @@ export interface Copy {
   sourcePrefix: string;
   builderQuestionPrefix: string;
   manualEntryBtn: string;
+  // Step 6: Four-part findings, friendly wording & builder checklist
+  polishFindingsBtn: string;
+  polishingFindingsBtn: string;
+  templateFallbackNotice: string;
+  aiWordingNotice: string;
+  builderChecklistHeading: string;
+  copyQuestionsBtn: string;
+  copiedQuestionsMsg: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -260,7 +268,16 @@ export const COPY: Record<Lang, Copy> = {
     sourcePrefix: 'Source',
     builderQuestionPrefix: 'Question for your builder'
   ,
-    manualEntryBtn: 'Enter measurements manually'
+    manualEntryBtn: 'Enter measurements manually',
+    polishFindingsBtn: 'Polish wording with AI',
+    polishingFindingsBtn: 'Writing friendly findings...',
+    templateFallbackNotice:
+      'Using verified template wording built directly from your confirmed measurements and rule sources.',
+    aiWordingNotice:
+      'Polished in your selected language using free Gemini Flash-Lite; all measurements and rule sources verified unchanged.',
+    builderChecklistHeading: 'Questions to Ask Your Builder',
+    copyQuestionsBtn: 'Copy builder questions',
+    copiedQuestionsMsg: 'Questions copied!'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -394,7 +411,16 @@ export const COPY: Record<Lang, Copy> = {
     labelLooksFine: 'ठीक दिखता है (Looks fine)',
     sourcePrefix: 'नियम स्रोत',
     builderQuestionPrefix: 'बिल्डर से पूछने के लिए सवाल',
-    manualEntryBtn: 'माप स्वयं दर्ज करें'
+    manualEntryBtn: 'माप स्वयं दर्ज करें',
+    polishFindingsBtn: 'AI से आसान भाषा में लिखें',
+    polishingFindingsBtn: 'आसान भाषा लिखी जा रही है...',
+    templateFallbackNotice:
+      'आपके पुष्ट माप और नियम स्रोतों से बनी प्रमाणित टेम्पलेट भाषा दिखाई जा रही है।',
+    aiWordingNotice:
+      'मुफ़्त Gemini Flash-Lite द्वारा आपकी भाषा में लिखा गया; सभी नंबर और नियम स्रोत ज्यों के त्यों हैं।',
+    builderChecklistHeading: 'बिल्डर से पूछने के लिए सवाल सूची',
+    copyQuestionsBtn: 'सवाल कॉपी करें',
+    copiedQuestionsMsg: 'सवाल कॉपी हो गए!'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -528,6 +554,15 @@ export const COPY: Record<Lang, Copy> = {
     labelLooksFine: 'ঠিক আছে (Looks fine)',
     sourcePrefix: 'উৎস',
     builderQuestionPrefix: 'বিল্ডারকে জিজ্ঞাসার প্রশ্ন',
-    manualEntryBtn: 'নিজে মাপ লিখুন'
+    manualEntryBtn: 'নিজে মাপ লিখুন',
+    polishFindingsBtn: 'AI দিয়ে সহজ ভাষায় লিখুন',
+    polishingFindingsBtn: 'সহজ ভাষায় লেখা হচ্ছে...',
+    templateFallbackNotice:
+      'আপনার নিশ্চিত মাপ ও নিয়মের উৎস থেকে তৈরি টেমপ্লেট ভাষা দেখানো হচ্ছে।',
+    aiWordingNotice:
+      'বিনামূল্যের Gemini Flash-Lite দিয়ে আপনার ভাষায় লেখা হয়েছে; সব মাপ ও উৎস অপরিবর্তিত আছে।',
+    builderChecklistHeading: 'বিল্ডারকে জিজ্ঞাসার প্রশ্নতালিকা',
+    copyQuestionsBtn: 'প্রশ্নগুলো কপি করুন',
+    copiedQuestionsMsg: 'প্রশ্ন কপি হয়েছে!'
   }
 };

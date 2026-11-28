@@ -87,6 +87,22 @@ service cloud.firestore {
     //   - planData: map (required, PlanData structure with floorsCount 1..50, rooms 1..100, etc.)
     //   - createdAt: timestamp | ISO-8601 string (<= 64 chars) (required)
     //
+    // Collection: sessions/{sessionId}/projects/{projectId}/versions/{versionId}/findings
+    // Document ID: {findingId}
+    // Fields:
+    //   - findingId: string (required, 1..128 chars, must equal findingId, immutable)
+    //   - versionId: string (required, 1..120 chars, must equal versionId, immutable)
+    //   - checkName: string (required, in ['room_size', 'light_and_air', 'ventilation', 'stairs', 'setbacks', 'sun_and_direction', 'structure', 'site_environment'])
+    //   - label: string (required, in ['Must fix', 'Ask engineer', 'Looks fine'])
+    //   - plainReason: string (required, 1..2000 chars)
+    //   - sourceDocument: string (required, 1..200 chars)
+    //   - sourceClause: string (required, 1..200 chars)
+    //   - builderQuestion: string (required, 1..1000 chars)
+    //   - numbersUsed: list (required, size <= 25)
+    //   - positiveNote: string (required, 0..500 chars)
+    //   - language: string (required, in ['en', 'hi', 'bn'])
+    //   - siteHintNotes: list (required, size <= 25)
+    //
     // Collection: sessions/{sessionId}/dailyCounters
     // Document ID: {dateKey} (e.g., '2026-11-29', <= 16 chars)
     // Fields:
@@ -539,6 +555,79 @@ service cloud.firestore {
              isValidTimestampOrIsoString(data.createdAt);
     }
 
+    function isValidFinding(data, versionId, findingId) {
+      return hasOnlyAllowedFields([
+               'findingId',
+               'versionId',
+               'checkName',
+               'label',
+               'plainReason',
+               'sourceDocument',
+               'sourceClause',
+               'builderQuestion',
+               'numbersUsed',
+               'positiveNote',
+               'language',
+               'siteHintNotes'
+             ]) &&
+             hasRequiredFields([
+               'findingId',
+               'versionId',
+               'checkName',
+               'label',
+               'plainReason',
+               'sourceDocument',
+               'sourceClause',
+               'builderQuestion',
+               'numbersUsed',
+               'positiveNote',
+               'language',
+               'siteHintNotes'
+             ]) &&
+             data.findingId is string &&
+             data.findingId.size() >= 1 &&
+             data.findingId.size() <= 128 &&
+             data.findingId == findingId &&
+             data.versionId is string &&
+             data.versionId.size() >= 1 &&
+             data.versionId.size() <= 120 &&
+             data.versionId == versionId &&
+             data.checkName is string &&
+             data.checkName.size() <= 64 &&
+             data.checkName in [
+               'room_size',
+               'light_and_air',
+               'ventilation',
+               'stairs',
+               'setbacks',
+               'sun_and_direction',
+               'structure',
+               'site_environment'
+             ] &&
+             data.label is string &&
+             data.label.size() <= 32 &&
+             data.label in ['Must fix', 'Ask engineer', 'Looks fine'] &&
+             data.plainReason is string &&
+             data.plainReason.size() >= 1 &&
+             data.plainReason.size() <= 2000 &&
+             data.sourceDocument is string &&
+             data.sourceDocument.size() >= 1 &&
+             data.sourceDocument.size() <= 200 &&
+             data.sourceClause is string &&
+             data.sourceClause.size() >= 1 &&
+             data.sourceClause.size() <= 200 &&
+             data.builderQuestion is string &&
+             data.builderQuestion.size() >= 1 &&
+             data.builderQuestion.size() <= 1000 &&
+             data.numbersUsed is list &&
+             data.numbersUsed.size() <= 25 &&
+             data.positiveNote is string &&
+             data.positiveNote.size() <= 500 &&
+             isValidLanguage(data.language) &&
+             data.siteHintNotes is list &&
+             data.siteHintNotes.size() <= 25;
+    }
+
     function isValidDailyCounter(data, sessionId, dateKey) {
       return hasOnlyAllowedFields([
                'sessionId',
@@ -656,6 +745,21 @@ service cloud.firestore {
                        isValidPlanVersion(request.resource.data, versionId);
       allow update: if false;
       allow delete: if false;
+    }
+
+    // Step 6 owner plan findings per version (owner-private)
+    match /sessions/{sessionId}/projects/{projectId}/versions/{versionId}/findings/{findingId} {
+      allow read: if isOwner(sessionId);
+      allow create: if isOwner(sessionId) &&
+                       isValidFinding(request.resource.data, versionId, findingId);
+      allow update: if isOwner(sessionId) &&
+                       resource.data.versionId == versionId &&
+                       resource.data.findingId == findingId &&
+                       areImmutableFieldsUnchanged(['findingId', 'versionId']) &&
+                       isValidFinding(request.resource.data, versionId, findingId);
+      allow delete: if isOwner(sessionId) &&
+                       resource.data.versionId == versionId &&
+                       resource.data.findingId == findingId;
     }
 
     // Step 2 owner daily AI/API usage counters (owner-private)

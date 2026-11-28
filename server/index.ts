@@ -2,7 +2,8 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_PROJECT_LIMITS } from '../contract/types';
+import { DEFAULT_PROJECT_LIMITS, type Finding, type Lang } from '../contract/types';
+import { phraseFindingsWithGemini } from './findingWriter';
 import {
   getPlanReadJob,
   readPlanWithGemini,
@@ -167,6 +168,14 @@ export function createApiRouter(rootDir = ROOT_DIR) {
       return;
     }
     res.json({ ...job.result, status: 'completed' });
+  });
+
+  router.post('/phrase-findings', async (req, res) => {
+    const body = (req.body || {}) as { findings?: Finding[]; language?: Lang };
+    const findings = Array.isArray(body.findings) ? body.findings : [];
+    const language: Lang = body.language === 'hi' || body.language === 'bn' ? body.language : 'en';
+    const phrased = await phraseFindingsWithGemini(findings, language);
+    res.json(phrased);
   });
 
   return router;
