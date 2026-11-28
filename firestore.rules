@@ -31,6 +31,46 @@ service cloud.firestore {
     //   - consentAccepted: bool (optional)
     //   - consentAcceptedAt: timestamp (optional)
     //
+    // Collection: sessions/{sessionId}/meta
+    // Document ID: {docId} (e.g., 'prefs')
+    // Fields:
+    //   - sessionId: string (required, must equal sessionId and request.auth.uid, immutable)
+    //   - language: string (required, in ['en', 'hi', 'bn'])
+    //   - consentAccepted: bool (required)
+    //   - consentAcceptedAt: string (<= 64 chars) | timestamp | null (optional)
+    //   - createdAt: timestamp | ISO-8601 string (<= 64 chars) (required, immutable)
+    //   - updatedAt: timestamp | ISO-8601 string (<= 64 chars) (required)
+    //
+    // Collection: sessions/{sessionId}/projects
+    // Document ID: {projectId}
+    // Fields:
+    //   - projectId: string (required, 1..128 chars, must equal projectId, immutable)
+    //   - sessionId: string (required, must equal sessionId and request.auth.uid, immutable)
+    //   - title: string (required, 1..120 chars)
+    //   - city: string (required, 1..80 chars)
+    //   - uploadLocation: string (<= 120 chars) | null (optional)
+    //   - needs: map (required) with:
+    //       - floors: int (required, 1..50)
+    //       - city: string (optional, 1..80 chars)
+    //       - plotSizeSqM: number | null (optional, > 0 && <= 1000000)
+    //       - budgetInr: number | null (optional, >= 0 && <= 1000000000000)
+    //       - familySize: int | null (optional, 1..100)
+    //   - builderNotes: string (required, 0..2000 chars)
+    //   - currentVersionId: string (<= 120 chars) | null (optional)
+    //   - language: string (required, in ['en', 'hi', 'bn'])
+    //   - createdAt: timestamp | ISO-8601 string (<= 64 chars) (required, immutable)
+    //   - updatedAt: timestamp | ISO-8601 string (<= 64 chars) (required)
+    //
+    // Collection: sessions/{sessionId}/dailyCounters
+    // Document ID: {dateKey} (e.g., '2026-11-29', <= 16 chars)
+    // Fields:
+    //   - sessionId: string (required, must equal sessionId and request.auth.uid, immutable)
+    //   - dateKey: string (required, 1..16 chars, must equal dateKey, immutable)
+    //   - planReadingsUsed: int (required, 0..100)
+    //   - findingWordsUsed: int (required, 0..500)
+    //   - voiceWalksUsed: int (required, 0..100)
+    //   - openMeteoLookupsByProject: map (required, size <= 50)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -50,7 +90,7 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    // Check if the signed-in user matches the {userId} path segment.
+    // Check if the signed-in user matches the {userId} or {sessionId} path segment.
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
     }
@@ -89,6 +129,20 @@ service cloud.firestore {
       return email is string &&
              email.size() <= 254 &&
              email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate allowed UI/output language codes.
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['en', 'hi', 'bn'];
+    }
+
+    // Validate either a Firestore timestamp or a bounded ISO-8601 date/time string.
+    function isValidTimestampOrIsoString(val) {
+      return val is timestamp ||
+             (val is string &&
+              val.size() >= 10 &&
+              val.size() <= 64 &&
+              val.matches("^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})?)?$"));
     }
 
     // ===============================================================
@@ -141,13 +195,172 @@ service cloud.firestore {
              data.ownerUid == request.auth.uid &&
              isValidOptionalString('displayName', 1, 100) &&
              (!('email' in data) || isValidEmail(data.email)) &&
-             (!('language' in data) ||
-               (data.language is string &&
-                data.language in ['en', 'hi', 'bn'])) &&
+             (!('language' in data) || isValidLanguage(data.language)) &&
              (!('consentAccepted' in data) || data.consentAccepted is bool) &&
              isValidOptionalTimestamp('consentAcceptedAt') &&
              data.createdAt is timestamp &&
              isValidOptionalTimestamp('updatedAt');
+    }
+
+    function isValidSessionMeta(data, sessionId) {
+      return hasOnlyAllowedFields([
+               'sessionId',
+               'language',
+               'consentAccepted',
+               'consentAcceptedAt',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'sessionId',
+               'language',
+               'consentAccepted',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.sessionId is string &&
+             data.sessionId.size() >= 1 &&
+             data.sessionId.size() <= 128 &&
+             data.sessionId == sessionId &&
+             data.sessionId == request.auth.uid &&
+             isValidLanguage(data.language) &&
+             data.consentAccepted is bool &&
+             (!('consentAcceptedAt' in data) ||
+              data.consentAcceptedAt == null ||
+              data.consentAcceptedAt is timestamp ||
+              (data.consentAcceptedAt is string &&
+               data.consentAcceptedAt.size() <= 64)) &&
+             isValidTimestampOrIsoString(data.createdAt) &&
+             isValidTimestampOrIsoString(data.updatedAt);
+    }
+
+    function isValidProjectNeeds(needs) {
+      return needs is map &&
+             needs.keys().hasOnly([
+               'floors',
+               'plotSizeSqM',
+               'budgetInr',
+               'familySize',
+               'city'
+             ]) &&
+             needs.keys().hasAll(['floors']) &&
+             needs.floors is int &&
+             needs.floors >= 1 &&
+             needs.floors <= 50 &&
+             (!('city' in needs) ||
+              (needs.city is string &&
+               needs.city.size() >= 1 &&
+               needs.city.size() <= 80)) &&
+             (!('plotSizeSqM' in needs) ||
+              needs.plotSizeSqM == null ||
+              (needs.plotSizeSqM is number &&
+               needs.plotSizeSqM > 0 &&
+               needs.plotSizeSqM <= 1000000)) &&
+             (!('budgetInr' in needs) ||
+              needs.budgetInr == null ||
+              (needs.budgetInr is number &&
+               needs.budgetInr >= 0 &&
+               needs.budgetInr <= 1000000000000)) &&
+             (!('familySize' in needs) ||
+              needs.familySize == null ||
+              (needs.familySize is int &&
+               needs.familySize >= 1 &&
+               needs.familySize <= 100));
+    }
+
+    function isValidProject(data, sessionId, projectId) {
+      return hasOnlyAllowedFields([
+               'projectId',
+               'sessionId',
+               'title',
+               'city',
+               'uploadLocation',
+               'needs',
+               'builderNotes',
+               'currentVersionId',
+               'language',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'projectId',
+               'sessionId',
+               'title',
+               'city',
+               'needs',
+               'builderNotes',
+               'language',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.projectId is string &&
+             data.projectId.size() >= 1 &&
+             data.projectId.size() <= 128 &&
+             data.projectId == projectId &&
+             data.sessionId is string &&
+             data.sessionId.size() >= 1 &&
+             data.sessionId.size() <= 128 &&
+             data.sessionId == sessionId &&
+             data.sessionId == request.auth.uid &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 120 &&
+             data.city is string &&
+             data.city.size() >= 1 &&
+             data.city.size() <= 80 &&
+             (!('uploadLocation' in data) ||
+              data.uploadLocation == null ||
+              (data.uploadLocation is string &&
+               data.uploadLocation.size() <= 120)) &&
+             isValidProjectNeeds(data.needs) &&
+             data.builderNotes is string &&
+             data.builderNotes.size() <= 2000 &&
+             (!('currentVersionId' in data) ||
+              data.currentVersionId == null ||
+              (data.currentVersionId is string &&
+               data.currentVersionId.size() <= 120)) &&
+             isValidLanguage(data.language) &&
+             isValidTimestampOrIsoString(data.createdAt) &&
+             isValidTimestampOrIsoString(data.updatedAt);
+    }
+
+    function isValidDailyCounter(data, sessionId, dateKey) {
+      return hasOnlyAllowedFields([
+               'sessionId',
+               'dateKey',
+               'planReadingsUsed',
+               'findingWordsUsed',
+               'voiceWalksUsed',
+               'openMeteoLookupsByProject'
+             ]) &&
+             hasRequiredFields([
+               'sessionId',
+               'dateKey',
+               'planReadingsUsed',
+               'findingWordsUsed',
+               'voiceWalksUsed',
+               'openMeteoLookupsByProject'
+             ]) &&
+             data.sessionId is string &&
+             data.sessionId.size() >= 1 &&
+             data.sessionId.size() <= 128 &&
+             data.sessionId == sessionId &&
+             data.sessionId == request.auth.uid &&
+             data.dateKey is string &&
+             data.dateKey.size() >= 1 &&
+             data.dateKey.size() <= 16 &&
+             data.dateKey == dateKey &&
+             data.planReadingsUsed is int &&
+             data.planReadingsUsed >= 0 &&
+             data.planReadingsUsed <= 100 &&
+             data.findingWordsUsed is int &&
+             data.findingWordsUsed >= 0 &&
+             data.findingWordsUsed <= 500 &&
+             data.voiceWalksUsed is int &&
+             data.voiceWalksUsed >= 0 &&
+             data.voiceWalksUsed <= 100 &&
+             data.openMeteoLookupsByProject is map &&
+             data.openMeteoLookupsByProject.size() <= 50;
     }
 
     // ===============================================================
@@ -178,6 +391,45 @@ service cloud.firestore {
                        isValidProfile(request.resource.data, userId);
       allow delete: if isOwner(userId) &&
                        resource.data.ownerUid == userId;
+    }
+
+    // Step 2 owner session metadata & consent state (owner-private)
+    match /sessions/{sessionId}/meta/{docId} {
+      allow read: if isOwner(sessionId);
+      allow create: if isOwner(sessionId) &&
+                       isValidSessionMeta(request.resource.data, sessionId);
+      allow update: if isOwner(sessionId) &&
+                       resource.data.sessionId == sessionId &&
+                       areImmutableFieldsUnchanged(['sessionId', 'createdAt']) &&
+                       isValidSessionMeta(request.resource.data, sessionId);
+      allow delete: if isOwner(sessionId) &&
+                       resource.data.sessionId == sessionId;
+    }
+
+    // Step 2 owner house-plan projects (owner-private)
+    match /sessions/{sessionId}/projects/{projectId} {
+      allow read: if isOwner(sessionId);
+      allow create: if isOwner(sessionId) &&
+                       isValidProject(request.resource.data, sessionId, projectId);
+      allow update: if isOwner(sessionId) &&
+                       resource.data.sessionId == sessionId &&
+                       areImmutableFieldsUnchanged(['projectId', 'sessionId', 'createdAt']) &&
+                       isValidProject(request.resource.data, sessionId, projectId);
+      allow delete: if isOwner(sessionId) &&
+                       resource.data.sessionId == sessionId;
+    }
+
+    // Step 2 owner daily AI/API usage counters (owner-private)
+    match /sessions/{sessionId}/dailyCounters/{dateKey} {
+      allow read: if isOwner(sessionId);
+      allow create: if isOwner(sessionId) &&
+                       isValidDailyCounter(request.resource.data, sessionId, dateKey);
+      allow update: if isOwner(sessionId) &&
+                       resource.data.sessionId == sessionId &&
+                       areImmutableFieldsUnchanged(['sessionId', 'dateKey']) &&
+                       isValidDailyCounter(request.resource.data, sessionId, dateKey);
+      allow delete: if isOwner(sessionId) &&
+                       resource.data.sessionId == sessionId;
     }
   }
 }

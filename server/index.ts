@@ -2,6 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_PROJECT_LIMITS } from '../contract/types';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -83,6 +84,13 @@ export function createApiRouter(rootDir = ROOT_DIR) {
   router.get('/gemini-status', (_req, res) => {
     const keyConfigured = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
     res.json({ keyConfigured });
+  });
+
+  router.get('/limits', (_req, res) => {
+    res.json({
+      limits: DEFAULT_PROJECT_LIMITS,
+      dateKey: new Date().toISOString().slice(0, 10)
+    });
   });
 
   return router;

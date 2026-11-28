@@ -142,7 +142,8 @@ describe('Day 0 3D recording & wording safety', () => {
     const banned = /\b(approved|safe|compliant|certified|accurate)\b/i;
     for (const [lang, bundle] of Object.entries(COPY)) {
       for (const [key, value] of Object.entries(bundle)) {
-        expect(value, `${lang}.${key} matched banned word`).not.toMatch(banned);
+        const text = Array.isArray(value) ? value.join(' ') : value;
+        expect(text, `${lang}.${key} matched banned word`).not.toMatch(banned);
       }
     }
   });
