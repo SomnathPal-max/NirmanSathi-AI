@@ -57,6 +57,63 @@ export interface Copy {
   localPreviewWarning: string;
   tooManyPagesErr: string;
   pageCapReachedMsg: string;
+  // Step 4: Plan Reading & Confirm
+  readPlanHeading: string;
+  readPlanBtn: string;
+  readingPlanBtn: string;
+  modelSelectLabel: string;
+  overlayToggleShow: string;
+  overlayToggleHide: string;
+  draftUnconfirmedBanner: string;
+  confirmedVersionBanner: string;
+  checksLockedNote: string;
+  checksUnlockedNote: string;
+  checkFirstHeading: string;
+  allClearAttentionNote: string;
+  northHeading: string;
+  northUnknownLabel: string;
+  northBtnTop: string;
+  northBtnRight: string;
+  northBtnBottom: string;
+  northBtnLeft: string;
+  compassBtn: string;
+  noCompassMsg: string;
+  plotSetbacksHeading: string;
+  plotWidthLabel: string;
+  plotDepthLabel: string;
+  plotAreaLabel: string;
+  bldgHeightLabel: string;
+  frontSetbackLabel: string;
+  rearSetbackLabel: string;
+  leftSetbackLabel: string;
+  rightSetbackLabel: string;
+  roomsHeading: string;
+  addRoomBtn: string;
+  windowsHeading: string;
+  addWindowBtn: string;
+  doorsHeading: string;
+  addDoorBtn: string;
+  stairsHeading: string;
+  addStairBtn: string;
+  removeItemBtn: string;
+  confirmPlanBtn: string;
+  confirmingPlanBtn: string;
+  retryReadBtn: string;
+  versionsHeading: string;
+  confirmedOwnerBadge: string;
+  confHigh: string;
+  confMedium: string;
+  confLow: string;
+  widthMLabel: string;
+  lengthMLabel: string;
+  areaSqMLabel: string;
+  heightMLabel: string;
+  wallSideLabel: string;
+  opensToLabel: string;
+  riserMLabel: string;
+  treadMLabel: string;
+  compareNotesHeading: string;
+  compareNotesPlaceholder: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -125,7 +182,64 @@ export const COPY: Record<Lang, Copy> = {
     localPreviewWarning:
       'Database is not connected on this local server, so pages are shrunk and previewed in browser memory only (not saved to cloud yet).',
     tooManyPagesErr: 'This PDF has too many pages for your remaining free page slots (max 6 pages per project).',
-    pageCapReachedMsg: 'You have reached the 6-page limit for this project. Remove a page to upload another.'
+    pageCapReachedMsg: 'You have reached the 6-page limit for this project. Remove a page to upload another.',
+    readPlanHeading: 'Read the Plan & Confirm Measurements',
+    readPlanBtn: 'Read floor plan with AI',
+    readingPlanBtn: 'Reading drawing...',
+    modelSelectLabel: 'Free AI reader model',
+    overlayToggleShow: 'Show marks over plan',
+    overlayToggleHide: 'Hide marks over plan',
+    draftUnconfirmedBanner:
+      'Unconfirmed AI draft — check low-confidence & missing numbers first. Nothing runs until you confirm.',
+    confirmedVersionBanner: 'Owner-confirmed version saved. Checks can only use confirmed numbers.',
+    checksLockedNote: 'Rule checks (Step 5) stay locked until you review and press Confirm below.',
+    checksUnlockedNote: 'Confirmed measurements are saved as an immutable version ready for Step 5 checks.',
+    checkFirstHeading: 'Check these uncertain or unread items first',
+    allClearAttentionNote: 'No low-confidence or unread items flagged — please still double-check your dimensions in metres.',
+    northHeading: 'North Direction',
+    northUnknownLabel: 'Unknown — pick which edge of your drawing faces North, or tap Phone compass',
+    northBtnTop: 'Top = North (0°)',
+    northBtnRight: 'Right = North (90°)',
+    northBtnBottom: 'Bottom = North (180°)',
+    northBtnLeft: 'Left = North (270°)',
+    compassBtn: 'Use device compass',
+    noCompassMsg: 'No live compass sensor found on this browser — use the direction buttons above.',
+    plotSetbacksHeading: 'Plot Size & Boundary Gaps (metres)',
+    plotWidthLabel: 'Plot width (m)',
+    plotDepthLabel: 'Plot depth (m)',
+    plotAreaLabel: 'Plot area (sq m)',
+    bldgHeightLabel: 'Building height (m)',
+    frontSetbackLabel: 'Front setback (m)',
+    rearSetbackLabel: 'Rear setback (m)',
+    leftSetbackLabel: 'Left setback (m)',
+    rightSetbackLabel: 'Right setback (m)',
+    roomsHeading: 'Rooms (low-confidence asked first)',
+    addRoomBtn: '+ Add room',
+    windowsHeading: 'Windows (wall side, exposure, metres)',
+    addWindowBtn: '+ Add window',
+    doorsHeading: 'Doors (metres)',
+    addDoorBtn: '+ Add door',
+    stairsHeading: 'Stairs (metres)',
+    addStairBtn: '+ Add stair',
+    removeItemBtn: 'Remove',
+    confirmPlanBtn: 'Confirm measurements & save version',
+    confirmingPlanBtn: 'Saving version...',
+    retryReadBtn: 'Retry AI plan reading',
+    versionsHeading: 'Saved Immutable Plan Versions',
+    confirmedOwnerBadge: 'Confirmed by owner',
+    confHigh: 'high confidence',
+    confMedium: 'medium confidence',
+    confLow: 'low confidence',
+    widthMLabel: 'Width (m)',
+    lengthMLabel: 'Length (m)',
+    areaSqMLabel: 'Area (sq m)',
+    heightMLabel: 'Height (m)',
+    wallSideLabel: 'Wall side',
+    opensToLabel: 'Opens to',
+    riserMLabel: 'Riser (m)',
+    treadMLabel: 'Tread (m)',
+    compareNotesHeading: 'Optional: Compare beside your own hand-written notes',
+    compareNotesPlaceholder: 'Paste your hand-written room/window list to compare side-by-side...'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -192,7 +306,64 @@ export const COPY: Record<Lang, Copy> = {
     localPreviewWarning:
       'इस लोकल सर्वर पर डेटाबेस जुड़ा नहीं है, इसलिए पन्ने केवल ब्राउज़र में छोटे होकर दिख रहे हैं (क्लाउड में सहेजे नहीं गए)।',
     tooManyPagesErr: 'इस PDF में शेष मुफ़्त पन्नों की सीमा से अधिक पन्ने हैं (अधिकतम 6 पन्ने)।',
-    pageCapReachedMsg: 'इस प्रोजेक्ट की 6 पन्नों की सीमा पूरी हो गई है।'
+    pageCapReachedMsg: 'इस प्रोजेक्ट की 6 पन्नों की सीमा पूरी हो गई है।',
+    readPlanHeading: 'नक़्शा पढ़ें और माप की पुष्टि करें',
+    readPlanBtn: 'AI से फ़्लोर प्लान पढ़वाएँ',
+    readingPlanBtn: 'नक़्शा पढ़ा जा रहा है...',
+    modelSelectLabel: 'मुफ़्त AI रीडर मॉडल',
+    overlayToggleShow: 'नक़्शे पर निशान दिखाएँ',
+    overlayToggleHide: 'नक़्शे पर निशान छिपाएँ',
+    draftUnconfirmedBanner:
+      'अपुष्ट AI ड्राफ़्ट — पहले कम-भरोसे और छूटे हुए नंबर जाँचें। आपकी पुष्टि से पहले कोई जाँच नहीं चलेगी।',
+    confirmedVersionBanner: 'मालिक द्वारा पुष्ट संस्करण सहेजा गया। आगे केवल पुष्ट माप ही उपयोग होंगे।',
+    checksLockedNote: 'नियम जाँच (चरण 5) तब तक बंद रहती है जब तक आप नीचे पुष्टि नहीं करते।',
+    checksUnlockedNote: 'पुष्ट माप एक अपरिवर्तनीय संस्करण के रूप में सहेजे गए हैं और चरण 5 के लिए तैयार हैं।',
+    checkFirstHeading: 'पहले इन अस्पष्ट या न पढ़े गए बिंदुओं को जाँचें',
+    allClearAttentionNote: 'कोई कम-भरोसे वाला बिंदु नहीं मिला — फिर भी मीटर (m) में सभी माप जाँच लें।',
+    northHeading: 'उत्तर दिशा (North)',
+    northUnknownLabel: 'अज्ञात — चुनें कि नक़्शे का कौन सा किनारा उत्तर है, या फ़ोन कंपास चलाएँ',
+    northBtnTop: 'ऊपर = उत्तर (0°)',
+    northBtnRight: 'दाएँ = उत्तर (90°)',
+    northBtnBottom: 'नीचे = उत्तर (180°)',
+    northBtnLeft: 'बाएँ = उत्तर (270°)',
+    compassBtn: 'डिवाइस कंपास उपयोग करें',
+    noCompassMsg: 'इस ब्राउज़र में लाइव कंपास सेंसर नहीं मिला — ऊपर दिए दिशा बटन चुनें।',
+    plotSetbacksHeading: 'प्लॉट और चारों ओर की खुली जगह (मीटर में)',
+    plotWidthLabel: 'प्लॉट की चौड़ाई (m)',
+    plotDepthLabel: 'प्लॉट की गहराई (m)',
+    plotAreaLabel: 'प्लॉट क्षेत्रफल (sq m)',
+    bldgHeightLabel: 'भवन की ऊँचाई (m)',
+    frontSetbackLabel: 'आगे की जगह / सेटबैक (m)',
+    rearSetbackLabel: 'पीछे की जगह (m)',
+    leftSetbackLabel: 'बाईं जगह (m)',
+    rightSetbackLabel: 'दाईं जगह (m)',
+    roomsHeading: 'कमरे (कम भरोसे वाले सबसे पहले)',
+    addRoomBtn: '+ कमरा जोड़ें',
+    windowsHeading: 'खिड़कियाँ (दीवार, दिशा, मीटर)',
+    addWindowBtn: '+ खिड़की जोड़ें',
+    doorsHeading: 'दरवाज़े (मीटर)',
+    addDoorBtn: '+ दरवाज़ा जोड़ें',
+    stairsHeading: 'सीढ़ियाँ (मीटर)',
+    addStairBtn: '+ सीढ़ी जोड़ें',
+    removeItemBtn: 'हटाएँ',
+    confirmPlanBtn: 'माप की पुष्टि करें और संस्करण सहेजें',
+    confirmingPlanBtn: 'संस्करण सहेजा जा रहा है...',
+    retryReadBtn: 'AI से फिर पढ़वाएँ',
+    versionsHeading: 'सहेजे गए अपरिवर्तनीय नक़्शा संस्करण',
+    confirmedOwnerBadge: 'मालिक द्वारा पुष्ट',
+    confHigh: 'उच्च भरोसा',
+    confMedium: 'मध्यम भरोसा',
+    confLow: 'कम भरोसा',
+    widthMLabel: 'चौड़ाई (m)',
+    lengthMLabel: 'लंबाई (m)',
+    areaSqMLabel: 'क्षेत्रफल (sq m)',
+    heightMLabel: 'ऊँचाई (m)',
+    wallSideLabel: 'दीवार की दिशा',
+    opensToLabel: 'कहाँ खुलती है',
+    riserMLabel: 'राइज़र / उठान (m)',
+    treadMLabel: 'ट्रेड / पैर रखने की गहराई (m)',
+    compareNotesHeading: 'वैकल्पिक: अपने हाथ से लिखे नोट्स से तुलना करें',
+    compareNotesPlaceholder: 'साथ में तुलना करने के लिए हाथ से लिखे कमरे/खिड़की के माप यहाँ चिपकाएँ...'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -259,6 +430,63 @@ export const COPY: Record<Lang, Copy> = {
     localPreviewWarning:
       'এই লোকাল সার্ভারে ডেটাবেস যুক্ত নেই, তাই পাতাগুলো শুধু ব্রাউজারে ছোট করে দেখানো হচ্ছে (ক্লাউডে সংরক্ষণ হয়নি)।',
     tooManyPagesErr: 'এই PDF-এ বাকি থাকা সীমার চেয়ে বেশি পাতা আছে (সর্বোচ্চ ৬ পাতা)।',
-    pageCapReachedMsg: 'এই প্রজেক্টের ৬ পাতার সীমা পূর্ণ হয়েছে।'
+    pageCapReachedMsg: 'এই প্রজেক্টের ৬ পাতার সীমা পূর্ণ হয়েছে।',
+    readPlanHeading: 'নকশা পড়ুন এবং মাপ নিশ্চিত করুন',
+    readPlanBtn: 'AI দিয়ে ফ্লোর প্ল্যান পড়ান',
+    readingPlanBtn: 'নকশা পড়া হচ্ছে...',
+    modelSelectLabel: 'বিনামূল্যের AI রিডার মডেল',
+    overlayToggleShow: 'নকশার ওপর চিহ্ন দেখান',
+    overlayToggleHide: 'নকশার ওপর চিহ্ন লুকান',
+    draftUnconfirmedBanner:
+      'অনিশ্চিত AI খসড়া — আগে কম-আস্থার ও না-পড়া মাপগুলো যাচাই করুন। আপনি নিশ্চিত না করা পর্যন্ত কোনো যাচাই চলবে না।',
+    confirmedVersionBanner: 'মালিক নিশ্চিতকৃত সংস্করণ সংরক্ষিত হয়েছে। পরের সব যাচাই কেবল নিশ্চিত মাপ ব্যবহার করবে।',
+    checksLockedNote: 'নিচে নিশ্চিত না করা পর্যন্ত নিয়ম যাচাই (ধাপ ৫) বন্ধ থাকবে।',
+    checksUnlockedNote: 'নিশ্চিত করা মাপ অপরিবর্তনীয় সংস্করণ হিসেবে সংরক্ষিত হয়েছে এবং ধাপ ৫-এর জন্য প্রস্তুত।',
+    checkFirstHeading: 'আগে এই অস্পষ্ট বা না-পড়া বিষয়গুলো দেখুন',
+    allClearAttentionNote: 'কোনো কম-আস্থার বিষয় নেই — তবুও মিটারে (m) মাপগুলো দেখে নিন।',
+    northHeading: 'উত্তর দিক (North)',
+    northUnknownLabel: 'অজানা — নকশার কোন দিক উত্তর তা বাছুন, বা কম্পাস ব্যবহার করুন',
+    northBtnTop: 'উপর = উত্তর (0°)',
+    northBtnRight: 'ডানদিক = উত্তর (90°)',
+    northBtnBottom: 'নিচ = উত্তর (180°)',
+    northBtnLeft: 'বাঁদিক = উত্তর (270°)',
+    compassBtn: 'ডিভাইস কম্পাস ব্যবহার করুন',
+    noCompassMsg: 'এই ব্রাউজারে লাইভ কম্পাস সেন্সর নেই — ওপরের দিক বোতাম ব্যবহার করুন।',
+    plotSetbacksHeading: 'জমির মাপ ও চারপাশের ফাঁকা জায়গা (মিটার)',
+    plotWidthLabel: 'জমির প্রস্থ (m)',
+    plotDepthLabel: 'জমির গভীরতা (m)',
+    plotAreaLabel: 'জমির ক্ষেত্রফল (sq m)',
+    bldgHeightLabel: 'বাড়ির উচ্চতা (m)',
+    frontSetbackLabel: 'সামনের ফাঁকা (m)',
+    rearSetbackLabel: 'পেছনের ফাঁকা (m)',
+    leftSetbackLabel: 'বাঁদিকের ফাঁকা (m)',
+    rightSetbackLabel: 'ডানদিকের ফাঁকা (m)',
+    roomsHeading: 'ঘরসমূহ (কম-আস্থার ঘর আগে)',
+    addRoomBtn: '+ ঘর যোগ করুন',
+    windowsHeading: 'জানালা (দেয়াল, খোলা দিক, মিটার)',
+    addWindowBtn: '+ জানালা যোগ করুন',
+    doorsHeading: 'দরজা (মিটার)',
+    addDoorBtn: '+ দরজা যোগ করুন',
+    stairsHeading: 'সিঁড়ি (মিটার)',
+    addStairBtn: '+ সিঁড়ি যোগ করুন',
+    removeItemBtn: 'সরান',
+    confirmPlanBtn: 'মাপ নিশ্চিত করুন ও সংস্করণ সংরক্ষণ করুন',
+    confirmingPlanBtn: 'সংস্করণ সংরক্ষণ হচ্ছে...',
+    retryReadBtn: 'আবার AI দিয়ে পড়ান',
+    versionsHeading: 'সংরক্ষিত অপরিবর্তনীয় নকশা সংস্করণ',
+    confirmedOwnerBadge: 'মালিক নিশ্চিতকৃত',
+    confHigh: 'উচ্চ আস্থা',
+    confMedium: 'মাঝারি আস্থা',
+    confLow: 'কম আস্থা',
+    widthMLabel: 'প্রস্থ (m)',
+    lengthMLabel: 'দৈর্ঘ্য (m)',
+    areaSqMLabel: 'ক্ষেত্রফল (sq m)',
+    heightMLabel: 'উচ্চতা (m)',
+    wallSideLabel: 'দেয়ালের দিক',
+    opensToLabel: 'কোথায় খোলে',
+    riserMLabel: 'ধাপের উচ্চতা / রাইজার (m)',
+    treadMLabel: 'ধাপের গভীরতা / ট্রেড (m)',
+    compareNotesHeading: 'ঐচ্ছিক: নিজের হাতে লেখা নোটের সাথে তুলনা করুন',
+    compareNotesPlaceholder: 'পাশাপাশি তুলনা করতে হাতে লেখা ঘর/জানালার মাপ এখানে দিন...'
   }
 };

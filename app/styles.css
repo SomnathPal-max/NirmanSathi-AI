@@ -325,3 +325,119 @@ body {
   margin-top: 12px;
   font-size: 0.94rem;
 }
+
+/* Step 4 Plan Reading & Confirm screen */
+.confirm-card {
+  margin-top: 20px;
+}
+
+.confirm-split {
+  display: grid;
+  grid-template-columns: minmax(420px, 1.05fr) minmax(460px, 1.25fr);
+  gap: 20px;
+  align-items: start;
+  margin-top: 14px;
+}
+
+@media (max-width: 1080px) {
+  .confirm-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.overlay-stage {
+  position: relative;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.overlay-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.overlay-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: auto;
+}
+
+.attention-card {
+  border: 1px solid #f59e0b;
+  background: #fffbeb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.item-editor-card {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px;
+  margin-top: 10px;
+  background: #f8fafc;
+}
+
+.item-editor-card.conf-low {
+  border-color: #ef4444;
+  background: #fef2f2;
+}
+
+.item-editor-card.selected-room {
+  outline: 2px solid #1d4ed8;
+}
+
+.conf-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.conf-high {
+  background: #ccfbf1;
+  color: #115e59;
+}
+
+.conf-medium {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.conf-low {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.field-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.field-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.version-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+  margin-top: 8px;
+  font-size: 0.9rem;
+}

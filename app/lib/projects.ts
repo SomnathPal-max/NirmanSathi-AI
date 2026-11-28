@@ -141,3 +141,24 @@ export async function loadDailyCounter(
     openMeteoLookupsByProject: {}
   };
 }
+
+/** Increments and persists a single daily usage counter in Firestore for the current session. */
+export async function incrementDailyCounter(
+  db: Firestore,
+  sessionId: string,
+  step: 'plan_reading' | 'finding_words' | 'voice_walk',
+  dateKey: string = getUtcDateKey()
+): Promise<DailyUsageCounter> {
+  const existing = await loadDailyCounter(db, sessionId, dateKey);
+  const updated: DailyUsageCounter = {
+    ...existing,
+    planReadingsUsed:
+      step === 'plan_reading' ? existing.planReadingsUsed + 1 : existing.planReadingsUsed,
+    findingWordsUsed:
+      step === 'finding_words' ? existing.findingWordsUsed + 1 : existing.findingWordsUsed,
+    voiceWalksUsed:
+      step === 'voice_walk' ? existing.voiceWalksUsed + 1 : existing.voiceWalksUsed
+  };
+  await setDoc(doc(db, 'sessions', sessionId, 'dailyCounters', dateKey), updated);
+  return updated;
+}

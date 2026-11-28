@@ -3,13 +3,17 @@ import {
   DEFAULT_PROJECT_LIMITS,
   type DailyUsageCounter,
   type Lang,
+  type PlanData,
   type PlanFileRecord,
+  type PlanVersion,
   type ProjectLimits,
   type ProjectRecord
 } from '../contract/types';
+import { PlanConfirmPanel } from './components/PlanConfirmPanel';
 import { COPY } from './i18n';
 import { initFirebaseFromServer, type FirebaseBundle } from './lib/firebase';
 import {
+  canConsumeDailyStep,
   canCreateProject,
   classifyError,
   formatLimitOrErrorMessage,
@@ -23,8 +27,15 @@ import {
   updateProjectNotesAndLocation
 } from './lib/planFiles';
 import { preparePlanUploadPages } from './lib/pdfToImages';
+import { requestPlanReading, type PlanReaderModelChoice } from './lib/planReaderClient';
+import {
+  buildConfirmedPlanVersion,
+  listPlanVersions,
+  saveConfirmedPlanVersion
+} from './lib/planVersions';
 import {
   createProject,
+  incrementDailyCounter,
   listProjects,
   loadDailyCounter,
   loadSessionMeta,
@@ -100,6 +111,16 @@ export default function App() {
   const [activeLocationEdit, setActiveLocationEdit] = useState('');
   const [activeNotesEdit, setActiveNotesEdit] = useState('');
 
+  // Step 4 plan reading & confirmation state
+  const [selectedModel, setSelectedModel] = useState<PlanReaderModelChoice>('gemini-3.8-flash');
+  const [readingBusy, setReadingBusy] = useState(false);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [readError, setReadError] = useState<string | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [draftPlan, setDraftPlan] = useState<PlanData | null>(null);
+  const [draftConfirmed, setDraftConfirmed] = useState(false);
+  const [versions, setVersions] = useState<PlanVersion[]>([]);
+
   const sessionUid = firebase?.sessionUser?.uid || null;
   const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
 
@@ -114,11 +135,23 @@ export default function App() {
     async (bundle: FirebaseBundle, projId: string | null) => {
       if (!bundle.configured || !bundle.db || !bundle.sessionUser || !projId) {
         setPlanFiles([]);
+        setVersions([]);
         return;
       }
       try {
-        const files = await listPlanFiles(bundle.db, bundle.sessionUser.uid, projId);
+        const [files, vers] = await Promise.all([
+          listPlanFiles(bundle.db, bundle.sessionUser.uid, projId),
+          listPlanVersions(bundle.db, bundle.sessionUser.uid, projId)
+        ]);
         setPlanFiles(files);
+        setVersions(vers);
+        if (vers.length > 0) {
+          setDraftPlan(vers[0].planData);
+          setDraftConfirmed(true);
+        } else {
+          setDraftPlan(null);
+          setDraftConfirmed(false);
+        }
       } catch (err) {
         setUploadError(formatLimitOrErrorMessage(classifyError(err), lang));
       }
@@ -288,6 +321,11 @@ export default function App() {
       setProjects((prev) => [created, ...prev]);
       setSelectedProjectId(created.projectId);
       setPlanFiles([]);
+      setVersions([]);
+      setDraftPlan(null);
+      setDraftConfirmed(false);
+      setReadError(null);
+      setConfirmError(null);
       setTitle('');
       setUploadLocation('');
       setPlotSizeSqM('');
@@ -436,6 +474,117 @@ export default function App() {
     );
   };
 
+  const handleReadPlan = async () => {
+    setReadError(null);
+    setConfirmError(null);
+    if (!canConsumeDailyStep(counter, 'plan_reading', limits)) {
+      setReadError(formatLimitOrErrorMessage('owner_daily_limit', lang));
+      return;
+    }
+    if (shownFiles.length === 0) return;
+
+    setReadingBusy(true);
+    try {
+      const result = await requestPlanReading({
+        pages: shownFiles,
+        city: activeProject?.city || city,
+        uploadLocation: activeLocationEdit || activeProject?.uploadLocation || null,
+        builderNotes: activeNotesEdit || builderNotes,
+        floorsExpected: activeProject?.needs.floors || (Number(floors) || 1),
+        plotSizeSqMExpected: activeProject?.needs.plotSizeSqM ?? (plotSizeSqM ? Number(plotSizeSqM) : null),
+        model: selectedModel
+      });
+
+      setDraftPlan(result.planData);
+      setDraftConfirmed(false);
+
+      if (firebase?.configured && firebase.db && sessionUid) {
+        try {
+          const nextCounter = await incrementDailyCounter(firebase.db, sessionUid, 'plan_reading');
+          setCounter(nextCounter);
+        } catch {
+          setCounter((prev) => ({ ...prev, planReadingsUsed: prev.planReadingsUsed + 1 }));
+        }
+      } else {
+        setCounter((prev) => ({ ...prev, planReadingsUsed: prev.planReadingsUsed + 1 }));
+      }
+    } catch (err: any) {
+      const code = String(err?.code || '');
+      if (code === 'GEMINI_DAILY') {
+        setReadError(formatLimitOrErrorMessage('gemini_daily', lang));
+      } else if (code === 'GEMINI_BUSY') {
+        setReadError(formatLimitOrErrorMessage('gemini_busy', lang));
+      } else if (code === 'JOB_NOT_FOUND') {
+        setReadError(formatLimitOrErrorMessage('server_restarted', lang));
+      } else if (err instanceof Error && err.message) {
+        setReadError(err.message);
+      } else {
+        setReadError(formatLimitOrErrorMessage(classifyError(err), lang));
+      }
+    } finally {
+      setReadingBusy(false);
+    }
+  };
+
+  const handleChangeDraft = (next: PlanData) => {
+    setDraftPlan(next);
+    setDraftConfirmed(false);
+    setConfirmError(null);
+  };
+
+  const handleConfirmPlan = async () => {
+    if (!draftPlan) return;
+    setConfirmError(null);
+    setConfirmBusy(true);
+    try {
+      const parentVersionId = versions[0]?.versionId || null;
+      const reason =
+        versions.length === 0
+          ? 'Initial owner confirmation of plan measurements'
+          : `Owner confirmed updated measurements (v${versions.length + 1})`;
+
+      if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+        const saved = await saveConfirmedPlanVersion(
+          firebase.db,
+          sessionUid,
+          activeProject.projectId,
+          {
+            planData: draftPlan,
+            parentVersionId,
+            existingVersionCount: versions.length,
+            reason
+          }
+        );
+        setVersions((prev) => [saved, ...prev]);
+        setProjects((prev) =>
+          prev.map((p) =>
+            p.projectId === activeProject.projectId
+              ? { ...p, currentVersionId: saved.versionId, updatedAt: saved.createdAt }
+              : p
+          )
+        );
+      } else {
+        const localVer = buildConfirmedPlanVersion({
+          planData: draftPlan,
+          parentVersionId,
+          existingVersionCount: versions.length,
+          reason
+        });
+        setVersions((prev) => [localVer, ...prev]);
+      }
+      setDraftConfirmed(true);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.startsWith('INVALID_PLAN_DATA:')) {
+        setConfirmError(msg.slice('INVALID_PLAN_DATA:'.length));
+      } else {
+        setConfirmError(formatLimitOrErrorMessage(classifyError(err), lang));
+      }
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
   const projectLimitReached = !canCreateProject(projects.length, limits);
 
   return (
@@ -503,6 +652,7 @@ export default function App() {
           </button>
         </section>
       ) : (
+        <>
         <div className="workspace-grid" data-testid="main-workspace">
           <div className="stack-col">
             <section className="card">
@@ -832,7 +982,10 @@ export default function App() {
               </div>
               <div className="status-row">
                 <span>{t.geminiKeyStatus}</span>
-                <span className={`badge ${geminiKeyConfigured ? 'badge-ok' : 'badge-warn'}`}>
+                <span
+                  className={`badge ${geminiKeyConfigured ? 'badge-ok' : 'badge-warn'}`}
+                  data-testid="gemini-status-badge"
+                >
                   {geminiKeyConfigured ? t.ready : t.notSet}
                 </span>
               </div>
@@ -859,6 +1012,27 @@ export default function App() {
             </section>
           </div>
         </div>
+
+        <PlanConfirmPanel
+          t={t}
+          lang={lang}
+          files={shownFiles}
+          selectedModel={selectedModel}
+          onSelectModel={setSelectedModel}
+          readingBusy={readingBusy}
+          confirmBusy={confirmBusy}
+          readingsUsed={counter.planReadingsUsed}
+          maxReadingsPerDay={limits.maxPlanReadingsPerDay}
+          readError={readError}
+          confirmError={confirmError}
+          draftPlan={draftPlan}
+          draftConfirmed={draftConfirmed}
+          versions={versions}
+          onReadPlan={handleReadPlan}
+          onChangeDraft={handleChangeDraft}
+          onConfirmPlan={handleConfirmPlan}
+        />
+        </>
       )}
     </main>
   );

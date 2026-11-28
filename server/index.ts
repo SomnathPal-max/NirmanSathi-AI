@@ -3,9 +3,39 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_PROJECT_LIMITS } from '../contract/types';
+import {
+  getPlanReadJob,
+  readPlanWithGemini,
+  startPlanReadJob,
+  type ReadPlanRequestBody
+} from './planReader';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
+
+/** Loads gitignored .env key-value pairs into process.env when not already defined. */
+export function loadLocalEnv(rootDir = ROOT_DIR): void {
+  const envPath = path.join(rootDir, '.env');
+  if (!fs.existsSync(envPath)) return;
+  try {
+    const content = fs.readFileSync(envPath, 'utf8');
+    for (const rawLine of content.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+      const eqIdx = line.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const key = line.slice(0, eqIdx).trim();
+      const value = line.slice(eqIdx + 1).trim().replace(/^(['"])(.*)\1$/, '$2');
+      if (key && !(key in process.env)) {
+        process.env[key] = value;
+      }
+    }
+  } catch {
+    // Ignore unreadable local .env; server environment variables still work.
+  }
+}
+
+loadLocalEnv(ROOT_DIR);
 
 export interface FirebasePublicConfig {
   apiKey: string;
@@ -61,7 +91,7 @@ export function loadFirebasePublicConfig(rootDir = ROOT_DIR): FirebasePublicConf
 /** Creates the Express app with Day 0 health and config endpoints. */
 export function createApiRouter(rootDir = ROOT_DIR) {
   const router = express.Router();
-  router.use(express.json({ limit: '1mb' }));
+  router.use(express.json({ limit: '10mb' }));
 
   router.get('/health', (_req, res) => {
     const isProd = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
@@ -91,6 +121,52 @@ export function createApiRouter(rootDir = ROOT_DIR) {
       limits: DEFAULT_PROJECT_LIMITS,
       dateKey: new Date().toISOString().slice(0, 10)
     });
+  });
+
+  router.post('/read-plan', async (req, res) => {
+    const body = (req.body || {}) as ReadPlanRequestBody;
+    const result = await readPlanWithGemini(body);
+    if (!result.ok) {
+      res.status(result.statusCode).json(result);
+      return;
+    }
+    res.json(result);
+  });
+
+  router.post('/read-plan/jobs', (req, res) => {
+    const body = (req.body || {}) as ReadPlanRequestBody;
+    const started = startPlanReadJob(body);
+    if (!started.ok) {
+      const errRes = started.error;
+      res.status(errRes.ok ? 400 : errRes.statusCode).json(errRes);
+      return;
+    }
+    res.status(202).json({
+      ok: true,
+      jobId: started.job.jobId,
+      status: started.job.status
+    });
+  });
+
+  router.get('/read-plan/jobs/:jobId', (req, res) => {
+    const job = getPlanReadJob(String(req.params.jobId || ''));
+    if (!job) {
+      res.status(404).json({
+        ok: false,
+        errorCode: 'JOB_NOT_FOUND',
+        message: 'Plan reading job expired or the server restarted. Please retry.'
+      });
+      return;
+    }
+    if (job.status === 'running' || !job.result) {
+      res.json({ ok: true, jobId: job.jobId, status: 'running' });
+      return;
+    }
+    if (!job.result.ok) {
+      res.status(job.result.statusCode).json(job.result);
+      return;
+    }
+    res.json({ ...job.result, status: 'completed' });
   });
 
   return router;

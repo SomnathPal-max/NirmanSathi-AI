@@ -75,6 +75,18 @@ service cloud.firestore {
     //   - dataUrl: string (required, 10..950000 chars/bytes, keeps doc < 1 MiB)
     //   - uploadedAt: timestamp | ISO-8601 string (<= 64 chars) (required, immutable)
     //
+    // Collection: sessions/{sessionId}/projects/{projectId}/versions
+    // Document ID: {versionId}
+    // Fields (write-once / immutable after creation):
+    //   - versionId: string (required, 1..120 chars, must equal versionId)
+    //   - versionNumber: int (required, 1..10000)
+    //   - parentVersionId: string (1..120 chars) | null (required)
+    //   - source: string (required, in ['ai_reading', 'owner_confirmation', 'accepted_fix', 'undo_revert'])
+    //   - confirmedByOwner: bool (required, must equal true)
+    //   - reason: string (required, 1..500 chars)
+    //   - planData: map (required, PlanData structure with floorsCount 1..50, rooms 1..100, etc.)
+    //   - createdAt: timestamp | ISO-8601 string (<= 64 chars) (required)
+    //
     // Collection: sessions/{sessionId}/dailyCounters
     // Document ID: {dateKey} (e.g., '2026-11-29', <= 16 chars)
     // Fields:
@@ -395,6 +407,138 @@ service cloud.firestore {
              isValidTimestampOrIsoString(data.uploadedAt);
     }
 
+    function isValidPlanData(planData) {
+      return planData is map &&
+             planData.keys().hasOnly([
+               'floorsCount',
+               'areaContext',
+               'northDirectionDeg',
+               'northConfidence',
+               'plot',
+               'buildingOutline',
+               'rooms',
+               'doors',
+               'windows',
+               'stairs',
+               'unknownItems'
+             ]) &&
+             planData.keys().hasAll([
+               'floorsCount',
+               'areaContext',
+               'northDirectionDeg',
+               'northConfidence',
+               'plot',
+               'buildingOutline',
+               'rooms',
+               'doors',
+               'windows',
+               'stairs',
+               'unknownItems'
+             ]) &&
+             planData.floorsCount is int &&
+             planData.floorsCount >= 1 &&
+             planData.floorsCount <= 50 &&
+             (planData.areaContext == null ||
+              (planData.areaContext is string &&
+               planData.areaContext.size() <= 200)) &&
+             (planData.northDirectionDeg == null ||
+              (planData.northDirectionDeg is number &&
+               planData.northDirectionDeg >= 0 &&
+               planData.northDirectionDeg <= 360)) &&
+             planData.northConfidence is string &&
+             planData.northConfidence in ['high', 'medium', 'low'] &&
+             planData.plot is map &&
+             planData.plot.keys().hasOnly([
+               'widthM',
+               'depthM',
+               'areaSqM',
+               'outlinePointsM',
+               'confidence'
+             ]) &&
+             (!('confidence' in planData.plot) ||
+              (planData.plot.confidence is string &&
+               planData.plot.confidence in ['high', 'medium', 'low'])) &&
+             (!('outlinePointsM' in planData.plot) ||
+              planData.plot.outlinePointsM == null ||
+              (planData.plot.outlinePointsM is list &&
+               planData.plot.outlinePointsM.size() <= 200)) &&
+             planData.buildingOutline is map &&
+             planData.buildingOutline.keys().hasOnly([
+               'widthM',
+               'depthM',
+               'footprintSqM',
+               'buildingHeightM',
+               'setbacksM',
+               'confidence'
+             ]) &&
+             (!('confidence' in planData.buildingOutline) ||
+              (planData.buildingOutline.confidence is string &&
+               planData.buildingOutline.confidence in ['high', 'medium', 'low'])) &&
+             (!('setbacksM' in planData.buildingOutline) ||
+              (planData.buildingOutline.setbacksM is map &&
+               planData.buildingOutline.setbacksM.keys().hasOnly([
+                 'frontM',
+                 'rearM',
+                 'leftSideM',
+                 'rightSideM'
+               ]))) &&
+             planData.rooms is list &&
+             planData.rooms.size() >= 1 &&
+             planData.rooms.size() <= 100 &&
+             planData.doors is list &&
+             planData.doors.size() <= 200 &&
+             planData.windows is list &&
+             planData.windows.size() <= 200 &&
+             planData.stairs is list &&
+             planData.stairs.size() <= 50 &&
+             planData.unknownItems is list &&
+             planData.unknownItems.size() <= 100;
+    }
+
+    function isValidPlanVersion(data, versionId) {
+      return hasOnlyAllowedFields([
+               'versionId',
+               'versionNumber',
+               'parentVersionId',
+               'source',
+               'confirmedByOwner',
+               'reason',
+               'planData',
+               'createdAt'
+             ]) &&
+             hasRequiredFields([
+               'versionId',
+               'versionNumber',
+               'parentVersionId',
+               'source',
+               'confirmedByOwner',
+               'reason',
+               'planData',
+               'createdAt'
+             ]) &&
+             data.versionId is string &&
+             data.versionId.size() >= 1 &&
+             data.versionId.size() <= 120 &&
+             data.versionId == versionId &&
+             data.versionNumber is int &&
+             data.versionNumber >= 1 &&
+             data.versionNumber <= 10000 &&
+             (data.parentVersionId == null ||
+              (data.parentVersionId is string &&
+               data.parentVersionId.size() >= 1 &&
+               data.parentVersionId.size() <= 120)) &&
+             data.source is string &&
+             data.source.size() <= 32 &&
+             data.source in ['ai_reading', 'owner_confirmation', 'accepted_fix', 'undo_revert'] &&
+             data.confirmedByOwner is bool &&
+             data.confirmedByOwner == true &&
+             data.reason is string &&
+             data.reason.size() >= 1 &&
+             data.reason.size() <= 500 &&
+             isValidPlanData(data.planData) &&
+             isValidTimestampOrIsoString(data.createdAt);
+    }
+
     function isValidDailyCounter(data, sessionId, dateKey) {
       return hasOnlyAllowedFields([
                'sessionId',
@@ -503,6 +647,15 @@ service cloud.firestore {
       allow delete: if isOwner(sessionId) &&
                        resource.data.projectId == projectId &&
                        resource.data.fileId == fileId;
+    }
+
+    // Step 4 owner-confirmed immutable plan versions (owner-private, write-once)
+    match /sessions/{sessionId}/projects/{projectId}/versions/{versionId} {
+      allow read: if isOwner(sessionId);
+      allow create: if isOwner(sessionId) &&
+                       isValidPlanVersion(request.resource.data, versionId);
+      allow update: if false;
+      allow delete: if false;
     }
 
     // Step 2 owner daily AI/API usage counters (owner-private)
