@@ -114,6 +114,16 @@ export interface Copy {
   treadMLabel: string;
   compareNotesHeading: string;
   compareNotesPlaceholder: string;
+  // Step 5: Rule engine & six checks
+  checksHeading: string;
+  checksLockedBanner: string;
+  checksAreaLabel: string;
+  labelMustFix: string;
+  labelAskEngineer: string;
+  labelLooksFine: string;
+  sourcePrefix: string;
+  builderQuestionPrefix: string;
+  manualEntryBtn: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -239,7 +249,18 @@ export const COPY: Record<Lang, Copy> = {
     riserMLabel: 'Riser (m)',
     treadMLabel: 'Tread (m)',
     compareNotesHeading: 'Optional: Compare beside your own hand-written notes',
-    compareNotesPlaceholder: 'Paste your hand-written room/window list to compare side-by-side...'
+    compareNotesPlaceholder: 'Paste your hand-written room/window list to compare side-by-side...',
+    checksHeading: 'Building Checks (Six Deterministic Checks)',
+    checksLockedBanner:
+      'Rule checks stay locked until you review and confirm your measurements above. No unconfirmed AI number is ever checked.',
+    checksAreaLabel: 'Rules applied from knowledge/',
+    labelMustFix: 'Must fix',
+    labelAskEngineer: 'Ask engineer',
+    labelLooksFine: 'Looks fine',
+    sourcePrefix: 'Source',
+    builderQuestionPrefix: 'Question for your builder'
+  ,
+    manualEntryBtn: 'Enter measurements manually'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -363,7 +384,17 @@ export const COPY: Record<Lang, Copy> = {
     riserMLabel: 'राइज़र / उठान (m)',
     treadMLabel: 'ट्रेड / पैर रखने की गहराई (m)',
     compareNotesHeading: 'वैकल्पिक: अपने हाथ से लिखे नोट्स से तुलना करें',
-    compareNotesPlaceholder: 'साथ में तुलना करने के लिए हाथ से लिखे कमरे/खिड़की के माप यहाँ चिपकाएँ...'
+    compareNotesPlaceholder: 'साथ में तुलना करने के लिए हाथ से लिखे कमरे/खिड़की के माप यहाँ चिपकाएँ...',
+    checksHeading: 'नक़्शा नियम जाँच (छह ठोस जाँच)',
+    checksLockedBanner:
+      'ऊपर माप की पुष्टि करने तक नियम जाँच बंद रहती है। अपुष्ट AI नंबर कभी नहीं जाँचे जाते।',
+    checksAreaLabel: 'लागू नियम स्रोत (knowledge/)',
+    labelMustFix: 'सुधार आवश्यक (Must fix)',
+    labelAskEngineer: 'इंजीनियर से पूछें (Ask engineer)',
+    labelLooksFine: 'ठीक दिखता है (Looks fine)',
+    sourcePrefix: 'नियम स्रोत',
+    builderQuestionPrefix: 'बिल्डर से पूछने के लिए सवाल',
+    manualEntryBtn: 'माप स्वयं दर्ज करें'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -487,6 +518,16 @@ export const COPY: Record<Lang, Copy> = {
     riserMLabel: 'ধাপের উচ্চতা / রাইজার (m)',
     treadMLabel: 'ধাপের গভীরতা / ট্রেড (m)',
     compareNotesHeading: 'ঐচ্ছিক: নিজের হাতে লেখা নোটের সাথে তুলনা করুন',
-    compareNotesPlaceholder: 'পাশাপাশি তুলনা করতে হাতে লেখা ঘর/জানালার মাপ এখানে দিন...'
+    compareNotesPlaceholder: 'পাশাপাশি তুলনা করতে হাতে লেখা ঘর/জানালার মাপ এখানে দিন...',
+    checksHeading: 'নকশার নিয়ম যাচাই (ছয়টি নির্দিষ্ট যাচাই)',
+    checksLockedBanner:
+      'ওপরে মাপ নিশ্চিত না করা পর্যন্ত নিয়ম যাচাই বন্ধ থাকবে। অনিশ্চিত AI সংখ্যা কখনোই যাচাই হয় না।',
+    checksAreaLabel: 'ব্যবহৃত নিয়ম উৎস (knowledge/)',
+    labelMustFix: 'সংশোধন প্রয়োজন (Must fix)',
+    labelAskEngineer: 'ইঞ্জিনিয়ারকে জিজ্ঞাসা করুন (Ask engineer)',
+    labelLooksFine: 'ঠিক আছে (Looks fine)',
+    sourcePrefix: 'উৎস',
+    builderQuestionPrefix: 'বিল্ডারকে জিজ্ঞাসার প্রশ্ন',
+    manualEntryBtn: 'নিজে মাপ লিখুন'
   }
 };

@@ -10,6 +10,7 @@ import {
   type ProjectRecord
 } from '../contract/types';
 import { PlanConfirmPanel } from './components/PlanConfirmPanel';
+import { RuleCheckPanel } from './components/RuleCheckPanel';
 import { COPY } from './i18n';
 import { initFirebaseFromServer, type FirebaseBundle } from './lib/firebase';
 import {
@@ -30,6 +31,7 @@ import { preparePlanUploadPages } from './lib/pdfToImages';
 import { requestPlanReading, type PlanReaderModelChoice } from './lib/planReaderClient';
 import {
   buildConfirmedPlanVersion,
+  createBlankManualPlanData,
   listPlanVersions,
   saveConfirmedPlanVersion
 } from './lib/planVersions';
@@ -532,6 +534,17 @@ export default function App() {
     setConfirmError(null);
   };
 
+  const handleStartManualDraft = () => {
+    const areaTxt =
+      [activeLocationEdit || activeProject?.uploadLocation, activeProject?.city || city]
+        .filter(Boolean)
+        .join(', ') || null;
+    setReadError(null);
+    setConfirmError(null);
+    setDraftPlan(createBlankManualPlanData(areaTxt));
+    setDraftConfirmed(false);
+  };
+
   const handleConfirmPlan = async () => {
     if (!draftPlan) return;
     setConfirmError(null);
@@ -1029,8 +1042,17 @@ export default function App() {
           draftConfirmed={draftConfirmed}
           versions={versions}
           onReadPlan={handleReadPlan}
+          onStartManualDraft={handleStartManualDraft}
           onChangeDraft={handleChangeDraft}
           onConfirmPlan={handleConfirmPlan}
+        />
+
+        <RuleCheckPanel
+          t={t}
+          latestConfirmedVersion={versions[0] || null}
+          areaQuery={
+            activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
+          }
         />
         </>
       )}

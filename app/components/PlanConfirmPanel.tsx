@@ -38,6 +38,7 @@ interface PlanConfirmPanelProps {
   draftConfirmed: boolean;
   versions: PlanVersion[];
   onReadPlan: () => void;
+  onStartManualDraft: () => void;
   onChangeDraft: (next: PlanData) => void;
   onConfirmPlan: () => void;
 }
@@ -101,6 +102,7 @@ export function PlanConfirmPanel({
   draftConfirmed,
   versions,
   onReadPlan,
+  onStartManualDraft,
   onChangeDraft,
   onConfirmPlan
 }: PlanConfirmPanelProps) {
@@ -254,6 +256,15 @@ export function PlanConfirmPanel({
             data-testid="read-plan-btn"
           >
             {readingBusy ? t.readingPlanBtn : t.readPlanBtn} ({readingsUsed}/{maxReadingsPerDay})
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-inline"
+            onClick={onStartManualDraft}
+            disabled={readingBusy}
+            data-testid="manual-entry-btn"
+          >
+            {t.manualEntryBtn}
           </button>
         </div>
       </div>

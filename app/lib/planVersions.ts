@@ -264,3 +264,49 @@ export function createEmptyStair(): StairSpec {
     confidence: 'high'
   };
 }
+
+/** Creates an empty manual PlanData draft (null measurements until entered by Owner). */
+export function createBlankManualPlanData(areaContext: string | null = null): PlanData {
+  return {
+    floorsCount: 1,
+    areaContext,
+    northDirectionDeg: null,
+    northConfidence: 'low',
+    plot: {
+      widthM: null,
+      depthM: null,
+      areaSqM: null,
+      confidence: 'low'
+    },
+    buildingOutline: {
+      widthM: null,
+      depthM: null,
+      footprintSqM: null,
+      buildingHeightM: null,
+      setbacksM: {
+        frontM: null,
+        rearM: null,
+        leftSideM: null,
+        rightSideM: null
+      },
+      confidence: 'low'
+    },
+    rooms: [
+      {
+        roomId: 'room_manual_1',
+        name: 'Bedroom 1',
+        roomType: 'bedroom',
+        floorNumber: 1,
+        widthM: null,
+        lengthM: null,
+        areaSqM: null,
+        ceilingHeightM: null,
+        confidence: 'low'
+      }
+    ],
+    doors: [],
+    windows: [],
+    stairs: [],
+    unknownItems: ['Entered manually from uploaded drawing — verify all dimensions in metres (m).']
+  };
+}
