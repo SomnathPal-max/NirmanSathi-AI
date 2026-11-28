@@ -28,13 +28,13 @@ upload plan → AI reads it → owner confirms → rule engine checks → findin
 
 ## 2. Where it runs and how it gets there
 
-- The site is **published from Google AI Studio's Build mode** to Starter Tier (free hosting without a card).
-- Antigravity writes and tests the code. The code moves to AI Studio through **GitHub**: Antigravity pushes, AI Studio imports. AI Studio can also sync back.
-- **Only the owner can do the AI Studio steps** (sign in, turn on Firebase, add the key if asked, press Publish). Antigravity prepares everything so those steps take minutes, and writes them out in plain words.
-- Build the app in the shape AI Studio expects: a browser app plus a small Node server. Confirm this on day 0 with a tiny test app (tasks.md, day 0).
-- The server's disk is wiped on redeploy. **Nothing important is ever saved on the server's disk.** Everything lives in the database.
-- Only one copy of the server runs. So the server must stay light: no heavy work, no long jobs that block others.
-- No other Google Cloud service can be switched on. So: no separate file storage, no secret vault, no scheduled jobs, no background workers. Design without them.
+- The site is **hosted free on Render** (Node Web Service, no credit card) connected to **Firebase Spark Plan** (Firestore + Anonymous Auth, no credit card).
+- Antigravity writes and tests the code and pushes to **GitHub**. Render deploys directly from the `main` branch.
+- **Only the owner can do the Render, Firebase Console, and AI Studio key steps** (creating the Firebase project, adding Environment Variables in Render, reading AI Studio rate limits). Antigravity prepares everything cleanly so those steps take minutes.
+- Build the app as a React/Vite frontend served by one lightweight Express/Node server (`server/index.ts`, built via `npm install --include=dev && npm run build`, started via `npm start`).
+- The server's disk is wiped on redeploy or spin-down. **Nothing important is ever saved on the server's disk.** Everything lives in Firestore.
+- Only one copy of the free server runs (and spins down after 15 min idle with ~1 min wake-up). So the server must stay light: no heavy work, no long jobs that block others.
+- No separate paid file storage or paid background workers exist on the free setup. Design without them.
 
 ---
 
@@ -92,7 +92,7 @@ Everything is saved in the database, in these groups. Names are ideas; you choos
 **Rules for storing:**
 - A version is never changed after it is saved. A fix makes a new version that points to the old one.
 - The share holds a **copy**, so a stranger never needs permission to read the owner's real project.
-- Keep the records small. Free limits are 1 GiB total and 40,000 writes a day.
+- Keep the records small. Firebase Spark Plan free limits are 1 GiB total and 20,000 writes/day.
 
 ---
 
@@ -102,7 +102,7 @@ There is no file storage service, so images live inside the database.
 
 - **Shrink in the browser before sending.** Plan pages: long side about 2,000 pixels, saved as compressed pictures. Photos: long side about 1,024 pixels. A PDF is turned into one picture per page in the browser.
 - **Each stored piece must fit one database record.** One record can hold only about 1 MiB (verify this). If a page is larger after shrinking, shrink more or split it into pieces stored in separate records and joined when shown.
-- **Budget (an estimate to refine):** a project with 3 plan pages and 8 photos is about 3 MB. So 1 GiB holds roughly 300 projects. Suggest per-owner limits such as 3 projects, 6 plan pages and 8 photos per project. The project owner decides.
+- **Budget (approved by Owner):** a project with 3 plan pages and 8 photos is about 3 MB. Per-owner caps are set to **3 projects**, **6 plan pages per project**, and **8 site photos per project**.
 - **Save reads too.** There are only 50,000 reads a day. Do not re-read pictures every time a screen opens. Keep pictures in the browser's memory while the owner is in a project. Load the list of findings once. Avoid live-updating views of large data.
 - **Writes:** save in batches. Do not save on every keystroke.
 - Tell the owner honestly when they hit a limit (section 12).
@@ -119,7 +119,7 @@ There is no file storage service, so images live inside the database.
 6. The browser draws the plan data over the owner's own picture: room names, sizes, window and door marks. The owner taps any item to fix it. Low-confidence items are highlighted and asked about first.
 7. The owner presses confirm. Only then is a **version** saved, marked "confirmed by owner". All later work uses that version.
 
-**Choosing the model:** on day 0 test the free models named in requirements (Gemini 3.8 Flash and Gemini 2.5 Pro) on the sample plan. Compare with the hand-written data, room by room, door by door and window by window. Run it three times to see if answers stay steady. Pick the better one. Write the result as a real number the project owner can say aloud, such as "found 4 of 5 doors on the first read".
+**Choosing the model:** on day 0 test the free models (`gemini-3.8-flash` and `gemini-4-hydrogen`) on the sample plan (`gemini-2.5-pro` is deprecated). Compare with the hand-written data, room by room, door by door and window by window. Run it three times to see if answers stay steady. Pick the better one. Write the result as a real number the project owner can say aloud, such as "found 4 of 5 doors on the first read".
 
 **Compass:** the plan data needs which way north points. If the drawing shows a north arrow, read it. If not, ask the owner, and offer the phone's compass.
 
@@ -213,7 +213,7 @@ The rule engine gives a result: label, numbers, source, rule. Turning it into fr
 - each room labelled in the owner's language,
 - a simple sky and ground.
 
-If the plan data has no height, use a standard floor height stated in the knowledge folder (ask the project owner for it). Never leave the value invented.
+If the plan data has no height, use the standard floor height stated in `knowledge/kolkata/kmc-building-rules-2009.md` (`2.90 m` per KMC Rule 106). Never invent an ungrounded constant.
 
 **Sun slider:** moves the light and the shadows through the day for the chosen date and the plot's real location. Shows the time.
 
@@ -244,7 +244,7 @@ If the plan data has no height, use a standard floor height stated in the knowle
 | Open-Meteo unavailable | Lookup fails | "Air hint unavailable right now." The rest of the study continues |
 | Server restarted | In-progress call lost | The owner sees an error and retries; saved data is untouched |
 
-**Per-owner allowance:** count only the expensive steps (plan reading, finding words, voice start). Store the count in one small daily record per owner. The project owner chooses the numbers; suggest a few plan readings and a few voice walks per day.
+**Per-owner allowance (approved by Owner):** count only the expensive steps (plan reading, finding words, voice start). Store the count in one small daily record per owner: **3 plan readings/day** and **3 voice walks/day** (with `gemini-3.5-flash-lite` at 15 RPM for finding wording).
 
 **Honest about it:** Google says free limits are not guaranteed. The site can be full on a busy day. This is a known cost of being free. The messages must be clear, never a blank page.
 
@@ -255,7 +255,7 @@ If the plan data has no height, use a standard floor height stated in the knowle
 - Sign-in is removed for now per Owner instruction (to be restored in a later phase).
 - **Database rules:** deny-by-default rules (`firestore.rules`) protect collections; when sign-in is re-enabled, rules enforce strict per-user `request.auth.uid` isolation tested with two real accounts. A reader of a share link can read only that share's copy.
 - The server checks the request and daily allowance on every call that uses the AI or writes data.
-- No key in the browser, in saved files or in logs. Secrets live in AI Studio's Secrets panel.
+- No key in the browser, in saved files or in logs. Secrets live in Render's Environment Variables panel.
 - Share tokens are long and random and can be switched off.
 - Photos and plans are never shown in logs.
 - The delete-my-data step removes the owner's records, pictures, shares and sign-in record, in a set order, and reports success only after checking they are gone. It must work in small batches so it stays inside the daily write limit; if it cannot finish today, it says so and continues tomorrow.

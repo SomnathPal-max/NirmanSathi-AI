@@ -81,11 +81,11 @@ These checks decide whether the plan works. Do them first.
 
 | # | Who | Task | Done when |
 | --- | --- | --- | --- |
-| D1 | Owner | In AI Studio, signed in with a personal Gmail that never had billing, open Build mode, make a tiny app and press Publish. | Starter Tier is offered and the app opens at a public address. If not offered, stop. Tell the Agent. The Agent then reports the options in requirements section 4 and the fallback in the earlier free-plan document. |
-| D2 | Agent + Owner | The Agent builds a tiny app (a page, a small server, one database save and read; sign-in removed for now). The Owner pushes it to GitHub, imports it into AI Studio, turns on Firebase there, and publishes. | The tiny app saves and reads one record and runs at the public address. This proves the handover. |
-| D3 | Agent | Research items 1 to 10 in requirements section 11. Write what you found, with page names. | A short research note in the brief folder. Anything that breaks a promise is flagged to the Owner. |
-| D4 | Owner | Open the rate limits page in AI Studio and copy the free-tier numbers for the models you will use. | Real numbers written in the brief. |
-| D5 | Agent + Owner | Run the sample plan through Gemini 3.8 Flash and Gemini 2.5 Pro in the playground. Compare with the hand-written data. Run each three times. | One model chosen. The result is written as real numbers (what was read right, wrong or missed). |
+| D1 | Owner | Create a free Firebase Spark Plan project (Firestore + Anonymous Auth) and a Render Free Web Service (no credit card). | Both are active with no card/billing account. |
+| D2 | Agent + Owner | The Agent builds a tiny app (a page, a small server, one database save and read; sign-in removed for now). The Owner pushes to GitHub, sets Firebase + `GEMINI_API_KEY` env vars on Render, and deploys. | The tiny app saves and reads one record and runs at `https://nirmansathi-ai.onrender.com/`. |
+| D3 | Agent | Research items 1 to 10 in requirements section 11 (plus Render/Firebase Spark limits). Write what you found, with page names. | A short research note in the brief folder. Anything that breaks a promise is flagged to the Owner. |
+| D4 | Owner | Open the rate limits page in AI Studio and copy the free-tier numbers for the models you will use. | Real numbers written in `brief/rate-limits.md`. |
+| D5 | Agent + Owner | Run the sample plan through `gemini-3.8-flash` and `gemini-4-hydrogen` (`gemini-2.5-pro` is deprecated). Compare with the hand-written data. Run each three times. | One model chosen. The result is written as real numbers (what was read right, wrong or missed). |
 | D6 | Owner | Try the Live voice model in the playground in Hindi and Bengali with the camera. | A note on how well each language works. Languages that fail get the typed form only. |
 | D7 | Agent | Test in a real browser: shrink an image, save it in the database, read it back; record a 3D canvas to a video. Note which phone browsers can record. | Both work, or the limit is written down. |
 
@@ -161,8 +161,8 @@ Order matters. Each step starts with `/start-step`.
   1. Test every limit message by pushing past each limit.
   2. Run `/safety-audit` and fix everything it finds.
   3. Ask a helper agent to search the whole project for hard-coded results, sample data and fake delays, and remove what it finds.
-  4. Run `/prepare-publish`: clean repository, Owner's steps in plain words.
-  5. **Owner** imports from GitHub into AI Studio, checks the Firebase connection and Secrets panel, and presses Publish. Use a your-app-name.ai.studio address.
+  4. Run `/prepare-publish`: clean repository, Owner's Render deploy steps in plain words.
+  5. **Owner** pushes/syncs GitHub and deploys on Render (checking Firebase env vars & `GEMINI_API_KEY`) to `https://nirmansathi-ai.onrender.com/`.
   6. Run `/demo-run` against the live address in a full-screen laptop browser.
   7. The Agent writes the **rebuild guide**: how to recreate everything from nothing, in plain words.
 - **Proof:** the ten statements in requirements section 10 are true on the live address.

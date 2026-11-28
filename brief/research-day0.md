@@ -2,20 +2,20 @@
 
 Date checked: 28 November 2026
 
-## 1. Antigravity → GitHub → Google AI Studio → Starter Tier
-- **Official pages:** Google AI Studio documentation — *Build mode*, *Publish to Starter Tier*, and *GitHub integration*.
+## 1. Antigravity → GitHub → Render Free Web Service
+- **Official pages:** Render documentation — *Free Plan / Free Web Services* (`render.com/docs/free`).
 - **Findings:**
-  - In AI Studio Build mode, click the `+` (Add files) menu next to the prompt input and choose **Import from GitHub**; project settings allow linking the repository for two-way sync.
-  - Click **Publish** (top-right) and choose **Google Cloud Starter Tier**.
-  - Starter Tier requires a personal Google account with **no active or prior paid Google Cloud billing** (Workspace, Education, and Nonprofit accounts are ineligible).
-  - Starter Tier caps at **2 active full-stack web apps**, **1 Cloud Run region**, single running server instance with ephemeral disk, and deploys to a Cloud Run `.run.app` address (D1 will confirm the exact URL shown on the Owner's account).
+  - Connect GitHub repository (`SomnathPal-max/NirmanSathi-AI`) to a **Render Free Web Service** (Node runtime, no credit card required).
+  - Build command: `npm install --include=dev && npm run build`; Start command: `npm start` (`tsx server/index.ts --production` listening on `PORT`).
+  - Limits: **750 free instance hours/month**, automatic spin-down after **15 minutes idle** (~1 minute cold start on next request), and **ephemeral disk** (all saved data must live in Firestore).
+  - Render Free PostgreSQL expires after **30 days**, so we keep **Firebase Spark Plan** (which never expires) for Firestore + Auth.
 
-## 2. Firebase Auth & Firestore inside Starter Tier
-- **Official pages:** Google AI Studio — *Firebase integration in Build mode*, *Starter Tier quotas*; Firebase — *Cloud Firestore Quotas* (`firebase.google.com/docs/firestore/quotas`), *Firebase Authentication* (`firebase.google.com/docs/auth`).
+## 2. Firebase Auth & Firestore (Spark Plan — No Card)
+- **Official pages:** Firebase — *Pricing / Spark Plan* (`firebase.google.com/pricing`), *Cloud Firestore Quotas* (`firebase.google.com/docs/firestore/quotas`), and *Firebase Authentication* (`firebase.google.com/docs/auth`).
 - **Findings:**
-  - AI Studio Build mode provisions Firebase Authentication and Cloud Firestore automatically (generating config such as `firebase.ts` and `firestore.rules`).
-  - Starter Tier uses a shared quota group across AI Studio apps: **1 GiB stored**, **10 GiB/month egress**, **40,000 writes/day**, **50,000 reads/day**, **50,000 real-time updates/day** (standard Firebase Spark Plan docs list **20,000 writes/day** and **20,000 deletes/day**).
-  - Exhausting any daily quota throws `resource-exhausted` and pauses database operations until ~midnight Pacific Time.
+  - Free **Spark Plan** requires no credit card and stays active (`1 GiB` stored, `10 GiB/month` egress, `20,000` writes/day, `20,000` deletes/day, `50,000` reads/day; Auth supports up to `50,000 MAUs/month` for Anonymous/Google Sign-In).
+  - Public Firebase Web App config (`FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`) and `GEMINI_API_KEY` live in **Render Environment Variables**, and the Render domain (`nirmansathi-ai.onrender.com`) is added to Firebase Auth **Authorized domains**.
+  - Exhausting any daily Firestore quota throws `resource-exhausted` and pauses database operations until ~midnight Pacific Time.
 
 ## 3. Firestore Document Size Limit & Image Storage
 - **Official page:** Firebase — *Cloud Firestore Quotas* (`firebase.google.com/docs/firestore/quotas`).

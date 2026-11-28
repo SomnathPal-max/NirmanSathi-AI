@@ -63,12 +63,12 @@ What the free setup uses (checked on 28 November 2026, verify again):
 | Need | Free service | Limits you must design around |
 | --- | --- | --- |
 | Building the site | Antigravity free tier | One shared weekly quota for agent work. Run one agent at a time. |
-| Hosting the site and server | Google Cloud "Starter Tier", published from Google AI Studio's Build mode | Needs a personal Google account with no paid billing history. Two apps at most. One region. One running copy of the server. The server's disk is wiped on every redeploy. Other Google Cloud services cannot be switched on. No domain of our own. |
-| Sign-in | Firebase Authentication, inside Starter Tier | Google Sign-In. Counted separately from the database. |
-| Database | Firestore, inside Starter Tier | Shared limits: 1 GiB stored in total, 10 GiB sent out per month, 40,000 writes per day, 50,000 reads per day, 50,000 live updates per day. When any daily limit is reached, the whole database pauses until about midnight Pacific time (about 12:30 to 1:30 pm in India). |
+| Hosting the site and server | Render Free Web Service (deployed from GitHub) | No credit card needed. 750 free instance hours/month. Spins down after 15 minutes idle (~1 minute cold start). Ephemeral disk (wiped on redeploy/restart). |
+| Sign-in / Session | Firebase Authentication (Spark Plan — removed for now) | No card needed. Silent Anonymous Auth used for session scoping until Google Sign-In is restored later. |
+| Database | Cloud Firestore (Firebase Spark Plan) | Free tier (no card): 1 GiB stored in total, 10 GiB egress per month, 20,000 writes/day, 20,000 deletes/day, 50,000 reads/day. Operations pause until midnight Pacific Time if a daily limit is reached. |
 | Files (plan pages, photos) | Stored inside Firestore after shrinking | There is no file storage service on the free setup. Everything counts toward the 1 GiB. |
-| Secrets (the Gemini key) | AI Studio's Secrets panel | Kept on the server only. |
-| AI models | Gemini API free tier | Free models only (section 6, feature 3 names them). Rate limits are not guaranteed and are shown only in your AI Studio account. |
+| Secrets (the Gemini key) | Render Environment Variables | Kept on the server only (plus public Firebase web config vars). |
+| AI models | Gemini API free tier | Free models only (`gemini-3.8-flash`, `gemini-4-hydrogen`, `gemini-3.5-flash-lite`). Rate limits (RPM/TPM/RPD) are checked in the owner's AI Studio account (`brief/rate-limits.md`). |
 | Live voice | Gemini Live model on the free tier | A cap on how many voice sessions run at once. A session with camera video lasts only about 2 minutes, audio-only about 15 minutes. The app must reconnect. |
 | Air quality hint | Open-Meteo Air Quality API | No key. Non-commercial use only. A credit link to Open-Meteo is required. Ask them if use goes above 10,000 requests a day. Coarse grid (about 11 km in Europe, 45 km elsewhere). |
 | Sun position | SunCalc open-source library, run in the browser | None. |
@@ -77,8 +77,8 @@ What the free setup uses (checked on 28 November 2026, verify again):
 
 **In simple words:**
 - *Quota* means a daily or monthly allowance. When it runs out, the service stops until it refills.
-- *Starter Tier* is Google's no-card way to host a small app.
-- *Firestore* is the online database where everything the owner saves is kept.
+- *Render Free Web Service* is a no-card way to host our Node server and React app from GitHub.
+- *Firestore (Spark Plan)* is Google Firebase's free no-card online database where everything the owner saves is kept.
 
 ---
 
@@ -90,8 +90,8 @@ If any of these is missing, stop and ask. Say what you need and why.
 2. **A sample plan** (PDF or photo) with some known mistakes planted in it.
 3. **The hand-written plan data for the sample** (rooms, sizes, doors, windows, wall sides) and the **answer key** listing every planted mistake. The project owner or a civil engineer writes these. You must never write the answer key, because then you would be grading your own work.
 4. **The wording of findings** if the project owner wants specific wording for any check.
-5. **Account steps only the owner can do:** signing in to AI Studio, turning on its Firebase option, publishing the app, and giving the Gemini key where AI Studio asks for it. You never see or paste a key.
-6. **Any decision about limits** (how many projects or photos each owner may have). Suggest numbers from section 4 and ask.
+5. **Account steps only the owner can do:** connecting GitHub to Render, creating the Firebase Spark Plan project, adding `GEMINI_API_KEY` and Firebase vars in Render's Environment panel, and opening AI Studio for API keys/rate limits. You never see or paste a key.
+6. **Per-owner limits (approved by Owner):** 3 projects per owner, 6 plan pages per project, 8 site photos per project, 3 AI plan readings per day, 3 voice walks per day.
 
 **Why this matters:** if you cannot find a rule value in the files you were given, you will be tempted to guess it. A wrong building rule is worse than no answer. Every limit, area and clause number must come from a file you were given. If it is not there, the app shows "Ask your municipality".
 
@@ -117,7 +117,7 @@ Each feature says what the owner sees, then what must be true.
 - Every item has a **confidence mark** (high, medium, low).
 - The owner sees the data drawn back over their own plan and can correct anything. Low-confidence items are asked about, never assumed.
 - Nothing moves forward until the owner presses confirm.
-- Models allowed: free ones only. Test Gemini 3.8 Flash and Gemini 2.5 Pro on the sample plan, compare with the hand-written data, and use the better one. The newest Pro model is paid-only, so do not use it.
+- Models allowed: free ones only. Test `gemini-3.8-flash` and `gemini-4-hydrogen` on the sample plan (`gemini-2.5-pro` is deprecated), compare with the hand-written data, and use the better one. Paid-only models are not allowed.
 - **Must be true:** it works on any plan the owner uploads, not only the sample. A second plan that you have never seen must be read too.
 - **Must be true:** all numbers used later come from the confirmed data, never straight from the AI.
 
