@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Finding, FixProposal } from '../contract/types';
 import {
-  OLLAMA_CLOUD_BASE_URL,
+  DEFAULT_LOCAL_OLLAMA_BASE_URL,
+  OLLAMA_FAST_MODELS,
   OLLAMA_PLAN_MODELS,
   buildOllamaChatUrl,
   callOllamaStructuredChat,
@@ -29,22 +30,23 @@ function makeOllamaResponse(contentObj: Record<string, any>) {
   );
 }
 
-describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', () => {
-  it('resolves Ollama Cloud URL automatically for API keys and handles custom URLs', () => {
+describe('Free local / self-hosted Ollama 3rd fallback (zero live calls)', () => {
+  it('resolves local URLs only (never paid cloud) and picks non-cloud local models', () => {
     expect(resolveOllamaConfig(null)).toBeNull();
     expect(resolveOllamaConfig('')).toBeNull();
-    expect(resolveOllamaConfig('ollama-secret')).toEqual({
-      baseUrl: OLLAMA_CLOUD_BASE_URL,
-      apiKey: 'ollama-secret'
+    expect(resolveOllamaConfig('local')).toEqual({
+      baseUrl: DEFAULT_LOCAL_OLLAMA_BASE_URL
     });
     expect(resolveOllamaConfig('http://127.0.0.1:11434/')).toEqual({
-      baseUrl: 'http://127.0.0.1:11434',
-      apiKey: null
+      baseUrl: 'http://127.0.0.1:11434'
     });
 
-    expect(buildOllamaChatUrl('https://ollama.com')).toBe('https://ollama.com/api/chat');
-    expect(buildOllamaChatUrl('https://ollama.com/api/')).toBe('https://ollama.com/api/chat');
     expect(buildOllamaChatUrl('http://127.0.0.1:11434')).toBe('http://127.0.0.1:11434/api/chat');
+    expect(buildOllamaChatUrl('http://localhost:11434/api/')).toBe('http://localhost:11434/api/chat');
+
+    for (const modelName of [...OLLAMA_PLAN_MODELS, ...OLLAMA_FAST_MODELS]) {
+      expect(modelName).not.toContain('cloud');
+    }
   });
 
   it('extracts JSON from direct text, code fences, or wrapped prose', () => {
@@ -73,26 +75,24 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
     }
   });
 
-  it('falls back on 404 model missing and retries HTTP 400 format error using json mode', async () => {
-    const requests: Array<{ model: string; format: any; auth?: string; url: string }> = [];
+  it('falls back on 404 unpulled model and retries HTTP 400 schema error using json mode', async () => {
+    const requests: Array<{ model: string; format: any; url: string }> = [];
     const res = await callOllamaStructuredChat<{ answer: string }>({
-      config: { baseUrl: OLLAMA_CLOUD_BASE_URL, apiKey: 'ollama-cloud-key' },
+      config: { baseUrl: DEFAULT_LOCAL_OLLAMA_BASE_URL },
       tier: 'plan',
       prompt: 'Read dimensions',
       images: ['AA=='],
       schema: { type: 'object', properties: { answer: { type: 'string' } }, required: ['answer'] },
       fetchImpl: async (url, init) => {
         const body = JSON.parse(String(init?.body || '{}'));
-        const headers = (init?.headers || {}) as Record<string, string>;
         requests.push({
           url: String(url),
           model: body.model,
-          format: body.format,
-          auth: headers.authorization
+          format: body.format
         });
 
         if (requests.length === 1) {
-          return new Response(JSON.stringify({ error: 'model not found' }), { status: 404 });
+          return new Response(JSON.stringify({ error: 'model not found, try pulling it' }), { status: 404 });
         }
         if (requests.length === 2 && typeof body.format === 'object') {
           return new Response(JSON.stringify({ error: 'structured format unsupported' }), { status: 400 });
@@ -101,8 +101,7 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
       }
     });
 
-    expect(requests[0].url).toBe('https://ollama.com/api/chat');
-    expect(requests[0].auth).toBe('Bearer ollama-cloud-key');
+    expect(requests[0].url).toBe('http://127.0.0.1:11434/api/chat');
     expect(requests[0].model).toBe(OLLAMA_PLAN_MODELS[0]);
     expect(requests[1].model).toBe(OLLAMA_PLAN_MODELS[1]);
     expect(requests[2].format).toBe('json');
@@ -113,7 +112,7 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
     });
   });
 
-  it('falls back to Ollama across all 4 AI endpoints when Claude returns empty credit', async () => {
+  it('falls back to local Ollama across all 4 AI endpoints when Claude returns empty credit', async () => {
     const originalFetch = globalThis.fetch;
     const hitUrls: string[] = [];
 
@@ -201,7 +200,7 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
         });
       }
 
-      if (promptText.includes('builderQuestion') || promptText.includes('findingTemplates') || promptText.includes('findings')) {
+      if (promptText.includes('builderQuestion') || promptText.includes('findings')) {
         return makeOllamaResponse({
           items: [
             {
@@ -233,7 +232,7 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
         },
         '',
         'sk-ant-mock',
-        'ollama-cloud-key'
+        'local'
       );
       expect(planRes.ok).toBe(true);
       if (planRes.ok) {
@@ -260,7 +259,7 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
         'en',
         '',
         'sk-ant-mock',
-        'ollama-cloud-key'
+        'local'
       );
       expect(findingsRes.usedFallback).toBe(false);
       expect(findingsRes.findings[0].plainReason).toContain('10.5');
@@ -287,7 +286,7 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
         'en',
         '',
         'sk-ant-mock',
-        'ollama-cloud-key'
+        'local'
       );
       expect(propRes.usedFallback).toBe(false);
       expect(propRes.proposals[0].reason).toContain('1.5');
@@ -305,12 +304,12 @@ describe('Ollama Cloud / custom endpoint 3rd fallback (zero live API calls)', ()
         'en',
         '',
         'sk-ant-mock',
-        'ollama-cloud-key'
+        'local'
       );
       expect(siteRes.usedAi).toBe(true);
       expect(siteRes.hints[0]).toContain('west boundary');
       expect(hitUrls.some((u) => u.startsWith('https://api.anthropic.com'))).toBe(true);
-      expect(hitUrls.some((u) => u === 'https://ollama.com/api/chat')).toBe(true);
+      expect(hitUrls.some((u) => u === 'http://127.0.0.1:11434/api/chat')).toBe(true);
     } finally {
       globalThis.fetch = originalFetch;
     }

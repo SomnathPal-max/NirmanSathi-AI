@@ -1,24 +1,22 @@
-export const OLLAMA_CLOUD_BASE_URL = 'https://ollama.com';
+export const DEFAULT_LOCAL_OLLAMA_BASE_URL = 'http://127.0.0.1:11434';
 
-// Qwen3-VL 235B (strongest spatial/OCR vision) + Gemma 4 31B/32B (strongest multilingual multimodal fallback).
+// Best free local open-weight models for vision plan reading and fast local text phrasing.
 export const OLLAMA_PLAN_MODELS = [
-  'qwen3-vl:235b',
-  'gemma4:31b',
-  'qwen3-vl:32b',
-  'qwen3-vl:235b-cloud',
-  'gemma4:31b-cloud'
+  'qwen3-vl:8b',
+  'gemma4:e4b',
+  'qwen2.5vl:7b',
+  'llama3.2-vision'
 ] as const;
 
 export const OLLAMA_FAST_MODELS = [
-  'gemma4:31b',
-  'gemma4:26b',
-  'qwen3-vl:32b',
-  'gemma4:31b-cloud'
+  'gemma4:e4b',
+  'qwen3-vl:8b',
+  'qwen2.5vl:7b',
+  'llama3.2'
 ] as const;
 
 export interface OllamaConfig {
   baseUrl: string;
-  apiKey: string | null;
 }
 
 export interface OllamaStructuredRequest {
@@ -40,6 +38,10 @@ export type OllamaStructuredResult<T = Record<string, any>> =
       message: string;
     };
 
+/**
+ * Resolves a free local or self-hosted Ollama endpoint (never paid Ollama Cloud).
+ * Active when OLLAMA_BASE_URL / OLLAMA_HOST is set (or OLLAMA_USE_LOCAL=true).
+ */
 export function resolveOllamaConfig(
   explicit?: Partial<OllamaConfig> | string | null
 ): OllamaConfig | null {
@@ -48,32 +50,24 @@ export function resolveOllamaConfig(
   if (typeof explicit === 'string') {
     const trimmed = explicit.trim();
     if (!trimmed) return null;
-    if (/^https?:\/\//i.test(trimmed)) {
-      return { baseUrl: trimmed.replace(/\/+$/, ''), apiKey: null };
+    if (trimmed === 'local') {
+      return { baseUrl: DEFAULT_LOCAL_OLLAMA_BASE_URL };
     }
-    return { baseUrl: OLLAMA_CLOUD_BASE_URL, apiKey: trimmed };
+    return { baseUrl: trimmed.replace(/\/+$/, '') };
   }
 
   const rawBaseUrl =
     explicit?.baseUrl !== undefined
       ? explicit.baseUrl
-      : process.env.OLLAMA_BASE_URL || process.env.OLLAMA_HOST || '';
-  const rawApiKey =
-    explicit?.apiKey !== undefined
-      ? explicit.apiKey
-      : process.env.OLLAMA_API_KEY || '';
+      : process.env.OLLAMA_BASE_URL ||
+        process.env.OLLAMA_HOST ||
+        (process.env.OLLAMA_USE_LOCAL === 'true' ? DEFAULT_LOCAL_OLLAMA_BASE_URL : '');
 
   const baseUrl = String(rawBaseUrl || '').trim().replace(/\/+$/, '');
-  const apiKey = String(rawApiKey || '').trim() || null;
-
-  if (baseUrl) {
-    return { baseUrl, apiKey };
+  if (!baseUrl) {
+    return null;
   }
-  if (apiKey) {
-    // Render-first cloud default when OLLAMA_API_KEY is configured without a custom OLLAMA_BASE_URL.
-    return { baseUrl: OLLAMA_CLOUD_BASE_URL, apiKey };
-  }
-  return null;
+  return { baseUrl };
 }
 
 export function buildOllamaChatUrl(baseUrl: string): string {
@@ -119,21 +113,13 @@ export function extractJsonObjectFromText(rawText: string): Record<string, any> 
 
 async function postOllamaChat(
   chatUrl: string,
-  config: OllamaConfig,
   payload: Record<string, any>,
   timeoutMs: number,
   doFetch: typeof fetch
 ): Promise<{ ok: boolean; status: number; body: any }> {
-  const headers: Record<string, string> = {
-    'content-type': 'application/json'
-  };
-  if (config.apiKey) {
-    headers.authorization = `Bearer ${config.apiKey}`;
-  }
-
   const res = await doFetch(chatUrl, {
     method: 'POST',
-    headers,
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify(payload),
     signal: AbortSignal.timeout(timeoutMs)
   });
@@ -143,8 +129,8 @@ async function postOllamaChat(
 }
 
 /**
- * Last-resort fallback calling Ollama Cloud (`/api/chat` on https://ollama.com) or a custom
- * self-hosted/local OLLAMA_BASE_URL after both free Gemini and Anthropic Claude fail.
+ * Last-resort fallback calling a free local or self-hosted Ollama instance (`/api/chat`)
+ * after both Gemini and Claude fail or are unavailable.
  */
 export async function callOllamaStructuredChat<T = Record<string, any>>(
   req: OllamaStructuredRequest
@@ -155,13 +141,13 @@ export async function callOllamaStructuredChat<T = Record<string, any>>(
       ok: false,
       errorCode: 'OLLAMA_NOT_CONFIGURED',
       statusCode: 503,
-      message: 'Ollama backup is not configured.'
+      message: 'Local Ollama endpoint is not configured.'
     };
   }
 
   const doFetch = req.fetchImpl || fetch;
   const chatUrl = buildOllamaChatUrl(config.baseUrl);
-  const timeoutMs = req.timeoutMs ?? (req.tier === 'plan' ? 60_000 : 25_000);
+  const timeoutMs = req.timeoutMs ?? (req.tier === 'plan' ? 90_000 : 30_000);
   const customOverride =
     req.tier === 'plan'
       ? (process.env.OLLAMA_PLAN_MODEL || '').trim()
@@ -178,7 +164,7 @@ export async function callOllamaStructuredChat<T = Record<string, any>>(
     ok: false,
     errorCode: 'OLLAMA_ERROR',
     statusCode: 502,
-    message: 'Ollama backup request failed.'
+    message: 'Local Ollama request failed.'
   };
 
   const schemaPromptSuffix = `\n\nReturn ONLY a valid JSON object matching this JSON schema:\n${JSON.stringify(req.schema)}`;
@@ -195,7 +181,6 @@ export async function callOllamaStructuredChat<T = Record<string, any>>(
 
       let attempt = await postOllamaChat(
         chatUrl,
-        config,
         {
           model,
           stream: false,
@@ -206,13 +191,12 @@ export async function callOllamaStructuredChat<T = Record<string, any>>(
         doFetch
       );
 
-      // Some cloud/model gateways accept format: "json" when JSON-schema format rejects with HTTP 400.
+      // Fallback cleanly to format: "json" if a local model rejects full schema grammar.
       if (!attempt.ok && attempt.status === 400) {
         const errText = String(attempt.body?.error || attempt.body?.message || '').toLowerCase();
         if (errText.includes('format') || errText.includes('schema') || errText.includes('structured')) {
           attempt = await postOllamaChat(
             chatUrl,
-            config,
             {
               model,
               stream: false,
@@ -230,14 +214,6 @@ export async function callOllamaStructuredChat<T = Record<string, any>>(
         const errLower = errMsg.toLowerCase();
         console.error(`[ollamaFallback] ${model} failed status=${attempt.status}:`, errMsg.slice(0, 220));
 
-        if (attempt.status === 401 || attempt.status === 403) {
-          return {
-            ok: false,
-            errorCode: 'OLLAMA_NOT_CONFIGURED',
-            statusCode: attempt.status,
-            message: 'Ollama API key was rejected.'
-          };
-        }
         if (attempt.status === 404 || errLower.includes('not found') || errLower.includes('pull')) {
           lastError = {
             ok: false,

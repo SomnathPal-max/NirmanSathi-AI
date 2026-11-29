@@ -555,7 +555,7 @@ function isDailyQuotaMessage(msgLower: string): boolean {
 
 /**
  * Calls free Gemini Interactions API first with structured output, falling back to
- * Anthropic Claude, and then Ollama Cloud/custom endpoint if earlier providers fail.
+ * Anthropic Claude, and then free local/self-hosted Ollama if earlier providers fail.
  */
 export async function readPlanWithGemini(
   req: ReadPlanRequestBody,
@@ -787,7 +787,7 @@ export async function readPlanWithGemini(
           };
   }
 
-  // 3rd fallback: Ollama (Cloud on Render via OLLAMA_API_KEY, or custom OLLAMA_BASE_URL)
+  // 3rd fallback: Free local/self-hosted Ollama via OLLAMA_BASE_URL (or OLLAMA_USE_LOCAL=true)
   if (ollamaConfig) {
     console.log(`[planReader] Trying Ollama backup (${ollamaConfig.baseUrl}) pages=${imageInputs.length}`);
     const ollamaRes = await callOllamaStructuredChat({

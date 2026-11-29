@@ -217,7 +217,7 @@ export async function phraseFindingsWithGemini(
     }
   }
 
-  // 3rd fallback: Ollama (Cloud on Render via OLLAMA_API_KEY, or custom OLLAMA_BASE_URL)
+  // 3rd fallback: Free local/self-hosted Ollama via OLLAMA_BASE_URL (or OLLAMA_USE_LOCAL=true)
   if (ollamaConfig) {
     const ollamaRes = await callOllamaStructuredChat<{ items?: any[] }>({
       config: ollamaConfig,
