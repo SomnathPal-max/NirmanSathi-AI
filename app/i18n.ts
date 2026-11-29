@@ -132,6 +132,45 @@ export interface Copy {
   builderChecklistHeading: string;
   copyQuestionsBtn: string;
   copiedQuestionsMsg: string;
+  // Step 7: Site study (photos, 3 quick questions, environment notes, location, Open-Meteo air, SunCalc)
+  siteStudyHeading: string;
+  siteStudyIntro: string;
+  sitePhotosHeading: string;
+  sitePhotosCapNote: string;
+  sitePhotoSlotLabel: string;
+  uploadSitePhotoBtn: string;
+  analyzeSitePhotosBtn: string;
+  analyzingSitePhotosBtn: string;
+  siteQuickQuestionsHeading: string;
+  qMonsoonLabel: string;
+  qRoadNoisyLabel: string;
+  qWindDirLabel: string;
+  yesOption: string;
+  noOption: string;
+  notSureOption: string;
+  envNotesHeading: string;
+  envNotePlaceholder: string;
+  mustCheckLabel: string;
+  addEnvNoteBtn: string;
+  locationAirSunHeading: string;
+  useMyLocationBtn: string;
+  placeSearchLabel: string;
+  placeSearchPlaceholder: string;
+  findPlaceBtn: string;
+  editLatLabel: string;
+  editLngLabel: string;
+  applyLocationBtn: string;
+  fetchAirHintBtn: string;
+  fetchingAirHintBtn: string;
+  airDailyCapReached: string;
+  airUnavailableMsg: string;
+  airDisclaimerText: string;
+  airCreditLabel: string;
+  sunPathHeading: string;
+  saveSiteStudyBtn: string;
+  savingSiteStudyBtn: string;
+  siteStudySavedMsg: string;
+  siteHintsHeading: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -277,7 +316,46 @@ export const COPY: Record<Lang, Copy> = {
       'Polished in your selected language using free Gemini Flash-Lite; all measurements and rule sources verified unchanged.',
     builderChecklistHeading: 'Questions to Ask Your Builder',
     copyQuestionsBtn: 'Copy builder questions',
-    copiedQuestionsMsg: 'Questions copied!'
+    copiedQuestionsMsg: 'Questions copied!',
+    siteStudyHeading: 'Site Study (Plot Photos, Surroundings, Air & Sun)',
+    siteStudyIntro:
+      'Add up to 8 plot photos (automatically shrunk to 1,024 px max), answer 3 quick questions, set your place, and check sunlight & regional air hints. Nothing guesses plot measurements.',
+    sitePhotosHeading: 'Plot Photos (up to 8 per project, max 1,024 px)',
+    sitePhotosCapNote: 'Used photos',
+    sitePhotoSlotLabel: 'Photo view / slot',
+    uploadSitePhotoBtn: 'Choose photo to shrink & add',
+    analyzeSitePhotosBtn: 'Get hints from photos (free AI)',
+    analyzingSitePhotosBtn: 'Checking site photos...',
+    siteQuickQuestionsHeading: 'Three Quick Plot Questions',
+    qMonsoonLabel: 'Does monsoon rain water collect near the plot?',
+    qRoadNoisyLabel: 'Is the street in front noisy or busy?',
+    qWindDirLabel: 'Which side does main breeze / wind come from?',
+    yesOption: 'Yes',
+    noOption: 'No',
+    notSureOption: 'Not sure',
+    envNotesHeading: 'Extra Environment Details & Concerns',
+    envNotePlaceholder: 'e.g., Damp boundary wall on West side or low electric wire near gate...',
+    mustCheckLabel: 'Must check (guarantee this appears in findings)',
+    addEnvNoteBtn: '+ Add site note',
+    locationAirSunHeading: 'Place, Sun Path & Regional Air Quality Hint',
+    useMyLocationBtn: 'Use device GPS location',
+    placeSearchLabel: 'Search city or area name',
+    placeSearchPlaceholder: 'e.g., Salt Lake Kolkata',
+    findPlaceBtn: 'Find place',
+    editLatLabel: 'Latitude (deg)',
+    editLngLabel: 'Longitude (deg)',
+    applyLocationBtn: 'Update place & sun path',
+    fetchAirHintBtn: 'Check regional air hint (1/day)',
+    fetchingAirHintBtn: 'Fetching Open-Meteo hint...',
+    airDailyCapReached: "Today's regional air lookup (1 per project per day) is already saved above.",
+    airUnavailableMsg: 'Air hint unavailable right now.',
+    airDisclaimerText: 'Regional hint, not a reading at your plot.',
+    airCreditLabel: 'Air data via Open-Meteo',
+    sunPathHeading: 'Sun Path Today (SunCalc)',
+    saveSiteStudyBtn: 'Save site study & apply hints to findings',
+    savingSiteStudyBtn: 'Saving site study...',
+    siteStudySavedMsg: 'Site study saved and applied to findings as hints from your photos and answers.',
+    siteHintsHeading: 'Hints from your photos and answers'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -420,7 +498,46 @@ export const COPY: Record<Lang, Copy> = {
       'मुफ़्त Gemini Flash-Lite द्वारा आपकी भाषा में लिखा गया; सभी नंबर और नियम स्रोत ज्यों के त्यों हैं।',
     builderChecklistHeading: 'बिल्डर से पूछने के लिए सवाल सूची',
     copyQuestionsBtn: 'सवाल कॉपी करें',
-    copiedQuestionsMsg: 'सवाल कॉपी हो गए!'
+    copiedQuestionsMsg: 'सवाल कॉपी हो गए!',
+    siteStudyHeading: 'ज़मीन / साइट अध्ययन (फ़ोटो, आस-पास, हवा और धूप)',
+    siteStudyIntro:
+      'अधिकतम 8 प्लॉट फ़ोटो जोड़ें (अपने आप 1,024 px तक छोटे होंगे), 3 छोटे सवालों के जवाब दें, जगह चुनें, और धूप व क्षेत्रीय हवा संकेत देखें। इससे कोई प्लॉट माप अनुमानित नहीं की जाती।',
+    sitePhotosHeading: 'प्लॉट की फ़ोटो (प्रति प्रोजेक्ट अधिकतम 8, max 1,024 px)',
+    sitePhotosCapNote: 'सहेजी गई फ़ोटो',
+    sitePhotoSlotLabel: 'फ़ोटो का हिस्सा / दिशा',
+    uploadSitePhotoBtn: 'फ़ोटो चुनें (छोटी करके जोड़ें)',
+    analyzeSitePhotosBtn: 'फ़ोटो से संकेत निकालें (मुफ़्त AI)',
+    analyzingSitePhotosBtn: 'फ़ोटो देखे जा रहे हैं...',
+    siteQuickQuestionsHeading: 'तीन त्वरित साइट सवाल',
+    qMonsoonLabel: 'क्या मानसून में प्लॉट के पास बारिश का पानी जमा होता है?',
+    qRoadNoisyLabel: 'क्या सामने की सड़क पर ज़्यादा शोर या ट्रैफ़िक रहता है?',
+    qWindDirLabel: 'मुख्य हवा ज़्यादातर किस दिशा से आती है?',
+    yesOption: 'हाँ',
+    noOption: 'नहीं',
+    notSureOption: 'पक्का नहीं',
+    envNotesHeading: 'आस-पास की अतिरिक्त जानकारी और चिंताएँ',
+    envNotePlaceholder: 'जैसे: पश्चिम दिशा की दीवार पर सीलन या गेट के ऊपर बिजली का तार...',
+    mustCheckLabel: 'ज़रूर जाँचें (Must check — नतीजों में पक्का दिखाएँ)',
+    addEnvNoteBtn: '+ साइट नोट जोड़ें',
+    locationAirSunHeading: 'जगह, धूप की दिशा और क्षेत्रीय हवा संकेत',
+    useMyLocationBtn: 'डिवाइस GPS लोकेशन उपयोग करें',
+    placeSearchLabel: 'शहर या इलाके का नाम खोजें',
+    placeSearchPlaceholder: 'जैसे: Salt Lake Kolkata',
+    findPlaceBtn: 'जगह खोजें',
+    editLatLabel: 'अक्षांश / Latitude (deg)',
+    editLngLabel: 'देशांतर / Longitude (deg)',
+    applyLocationBtn: 'जगह व धूप पथ अपडेट करें',
+    fetchAirHintBtn: 'क्षेत्रीय हवा संकेत देखें (1/दिन)',
+    fetchingAirHintBtn: 'Open-Meteo संकेत लाया जा रहा है...',
+    airDailyCapReached: 'इस प्रोजेक्ट के लिए आज की क्षेत्रीय हवा जाँच (प्रतिदिन 1) पहले ही सहेजी जा चुकी है।',
+    airUnavailableMsg: 'Air hint unavailable right now.',
+    airDisclaimerText: 'क्षेत्रीय संकेत, आपके प्लॉट की माप नहीं।',
+    airCreditLabel: 'हवा डेटा: Open-Meteo',
+    sunPathHeading: 'आज का धूप पथ (SunCalc)',
+    saveSiteStudyBtn: 'साइट अध्ययन सहेजें और नतीजों में संकेत जोड़ें',
+    savingSiteStudyBtn: 'साइट अध्ययन सहेजा जा रहा है...',
+    siteStudySavedMsg: 'साइट अध्ययन सहेजा गया और आपके फ़ोटो व उत्तरों से संकेत के रूप में नतीजों में जुड़ गया।',
+    siteHintsHeading: 'आपके फ़ोटो और उत्तरों से संकेत'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -563,6 +680,45 @@ export const COPY: Record<Lang, Copy> = {
       'বিনামূল্যের Gemini Flash-Lite দিয়ে আপনার ভাষায় লেখা হয়েছে; সব মাপ ও উৎস অপরিবর্তিত আছে।',
     builderChecklistHeading: 'বিল্ডারকে জিজ্ঞাসার প্রশ্নতালিকা',
     copyQuestionsBtn: 'প্রশ্নগুলো কপি করুন',
-    copiedQuestionsMsg: 'প্রশ্ন কপি হয়েছে!'
+    copiedQuestionsMsg: 'প্রশ্ন কপি হয়েছে!',
+    siteStudyHeading: 'জমি / সাইট পর্যবেক্ষণ (ছবি, আশপাশ, বাতাস ও রোদ)',
+    siteStudyIntro:
+      'সর্বোচ্চ ৮টি জমির ছবি দিন (স্বয়ংক্রিয়ভাবে ১,০২৪ px-এ ছোট হবে), ৩টি ছোট প্রশ্নের উত্তর দিন, জায়গা ঠিক করুন এবং রোদ ও আঞ্চলিক বাতাসের ইঙ্গিত দেখুন। এখান থেকে জমির কোনো মাপ অনুমান করা হয় না।',
+    sitePhotosHeading: 'জমির ছবি (প্রতি প্রজেক্টে সর্বোচ্চ ৮টি, max 1,024 px)',
+    sitePhotosCapNote: 'ব্যবহৃত ছবি',
+    sitePhotoSlotLabel: 'ছবির দিক / অংশ',
+    uploadSitePhotoBtn: 'ছবি বেছে ছোট করে যোগ করুন',
+    analyzeSitePhotosBtn: 'ছবি থেকে ইঙ্গিত দেখুন (বিনামূল্যের AI)',
+    analyzingSitePhotosBtn: 'ছবি দেখা হচ্ছে...',
+    siteQuickQuestionsHeading: 'তিনটি জরুরি সাইট প্রশ্ন',
+    qMonsoonLabel: 'বর্ষাকালে কি জমির পাশে বৃষ্টির জল জমে থাকে?',
+    qRoadNoisyLabel: 'সামনের রাস্তায় কি খুব আওয়াজ বা ভিড় থাকে?',
+    qWindDirLabel: 'মূল বাতাস সাধারণত কোন দিক থেকে আসে?',
+    yesOption: 'হ্যাঁ',
+    noOption: 'না',
+    notSureOption: 'নিশ্চিত নই',
+    envNotesHeading: 'আশপাশের বাড়তি তথ্য ও নোট',
+    envNotePlaceholder: 'যেমন: পশ্চিম দিকের দেয়ালে ড্যাম্প বা গেটের কাছে নিচু বৈদ্যুতিক তার...',
+    mustCheckLabel: 'অবশ্যই যাচাই করুন (Must check — ফলাফলে পাকা দেখাবে)',
+    addEnvNoteBtn: '+ সাইট নোট যোগ করুন',
+    locationAirSunHeading: 'স্থান, সূর্যের গতিপথ ও আঞ্চলিক বাতাসের ইঙ্গিত',
+    useMyLocationBtn: 'ডিভাইসের GPS লোকেশন ব্যবহার করুন',
+    placeSearchLabel: 'শহর বা এলাকার নাম খুঁজুন',
+    placeSearchPlaceholder: 'যেমন: Salt Lake Kolkata',
+    findPlaceBtn: 'স্থান খুঁজুন',
+    editLatLabel: 'অক্ষাংশ / Latitude (deg)',
+    editLngLabel: 'দ্রাঘিমাংশ / Longitude (deg)',
+    applyLocationBtn: 'স্থান ও সূর্যপথ আপডেট করুন',
+    fetchAirHintBtn: 'আঞ্চলিক বাতাসের ইঙ্গিত দেখুন (দিনে ১ বার)',
+    fetchingAirHintBtn: 'Open-Meteo থেকে তথ্য আনা হচ্ছে...',
+    airDailyCapReached: 'এই প্রজেক্টের আজকের আঞ্চলিক বাতাসের ইঙ্গিত (দিনে ১টি) আগেই সংরক্ষিত হয়েছে।',
+    airUnavailableMsg: 'Air hint unavailable right now.',
+    airDisclaimerText: 'আঞ্চলিক ইঙ্গিত, আপনার প্লটের মাপ নয়।',
+    airCreditLabel: 'বাতাসের তথ্য: Open-Meteo',
+    sunPathHeading: 'আজকের সূর্যের গতিপথ (SunCalc)',
+    saveSiteStudyBtn: 'সাইট তথ্য সংরক্ষণ করুন ও ফলাফলে ইঙ্গিত যোগ করুন',
+    savingSiteStudyBtn: 'সাইট তথ্য সংরক্ষণ হচ্ছে...',
+    siteStudySavedMsg: 'সাইট তথ্য সংরক্ষিত হয়েছে এবং আপনার ছবি ও উত্তর থেকে ইঙ্গিত হিসেবে ফলাফলে যোগ হয়েছে।',
+    siteHintsHeading: 'আপনার ছবি ও উত্তর থেকে ইঙ্গিত'
   }
 };

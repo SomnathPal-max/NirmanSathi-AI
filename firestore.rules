@@ -103,6 +103,29 @@ service cloud.firestore {
     //   - language: string (required, in ['en', 'hi', 'bn'])
     //   - siteHintNotes: list (required, size <= 25)
     //
+    // Collection: sessions/{sessionId}/projects/{projectId}/sitePhotos
+    // Document ID: {photoId}
+    // Fields:
+    //   - photoId: string (required, 1..128 chars, must equal photoId, immutable)
+    //   - slot: string (required, <= 32 chars, in ['north_side', 'east_side', 'south_side', 'west_side', 'road', 'neighbours', 'tall_buildings', 'trees', 'monsoon_water_marks', 'compass'])
+    //   - dataUrl: string (required, 10..950000 chars/bytes, keeps doc < 1 MiB)
+    //   - bytes: int (required, 1..950000)
+    //   - capturedAt: timestamp | ISO-8601 string (<= 64 chars) (required, immutable)
+    //
+    // Collection: sessions/{sessionId}/projects/{projectId}/siteStudy
+    // Document ID: {docId} (must equal 'current')
+    // Fields:
+    //   - projectId: string (required, 1..128 chars, must equal projectId, immutable)
+    //   - photos: list (required, size <= 10, metadata objects matching SitePhotoRecord with dataUrl omitted or '')
+    //   - quickAnswers: map (required) with monsoonWaterLogging, roadNoisy, windDirection
+    //   - environmentNotes: list (required, size <= 25)
+    //   - location: map (lat, lng, placeName, source in ['gps', 'geocoding', 'manual', 'manual_edit']) | null (required)
+    //   - airHint: map (pm2_5, pm10, europeanAqi, usAqi, fetchedAt, creditUrl, disclaimer) | null (required)
+    //   - sunSummary: map (dateIso, sunriseIso, sunsetIso, noonAltitudeDeg, noonAzimuthDeg) | null (required)
+    //   - voiceNotes: list (required, size <= 25)
+    //   - siteHints: list (required, size <= 50)
+    //   - updatedAt: timestamp | ISO-8601 string (<= 64 chars) (required)
+    //
     // Collection: sessions/{sessionId}/dailyCounters
     // Document ID: {dateKey} (e.g., '2026-11-29', <= 16 chars)
     // Fields:
@@ -667,6 +690,248 @@ service cloud.firestore {
              data.openMeteoLookupsByProject.size() <= 50;
     }
 
+    function isValidSitePhotoSlot(slot) {
+      return slot is string &&
+             slot.size() <= 32 &&
+             slot in [
+               'north_side',
+               'east_side',
+               'south_side',
+               'west_side',
+               'road',
+               'neighbours',
+               'tall_buildings',
+               'trees',
+               'monsoon_water_marks',
+               'compass'
+             ];
+    }
+
+    function isValidSitePhoto(data, photoId) {
+      return hasOnlyAllowedFields([
+               'photoId',
+               'slot',
+               'dataUrl',
+               'bytes',
+               'capturedAt'
+             ]) &&
+             hasRequiredFields([
+               'photoId',
+               'slot',
+               'dataUrl',
+               'bytes',
+               'capturedAt'
+             ]) &&
+             data.photoId is string &&
+             data.photoId.size() >= 1 &&
+             data.photoId.size() <= 128 &&
+             data.photoId == photoId &&
+             isValidSitePhotoSlot(data.slot) &&
+             data.dataUrl is string &&
+             data.dataUrl.size() >= 10 &&
+             data.dataUrl.size() <= 950000 &&
+             data.bytes is int &&
+             data.bytes >= 1 &&
+             data.bytes <= 950000 &&
+             isValidTimestampOrIsoString(data.capturedAt);
+    }
+
+    function isValidSitePhotoMeta(p) {
+      return p is map &&
+             p.keys().hasOnly([
+               'photoId',
+               'slot',
+               'dataUrl',
+               'bytes',
+               'capturedAt'
+             ]) &&
+             p.keys().hasAll([
+               'photoId',
+               'slot',
+               'bytes',
+               'capturedAt'
+             ]) &&
+             p.photoId is string &&
+             p.photoId.size() >= 1 &&
+             p.photoId.size() <= 128 &&
+             isValidSitePhotoSlot(p.slot) &&
+             (!('dataUrl' in p) ||
+              (p.dataUrl is string &&
+               p.dataUrl.size() == 0)) &&
+             p.bytes is int &&
+             p.bytes >= 1 &&
+             p.bytes <= 950000 &&
+             isValidTimestampOrIsoString(p.capturedAt);
+    }
+
+    function isValidSitePhotoMetaList(photos) {
+      return photos is list &&
+             photos.size() <= 10 &&
+             (photos.size() <= 0 || isValidSitePhotoMeta(photos[0])) &&
+             (photos.size() <= 1 || isValidSitePhotoMeta(photos[1])) &&
+             (photos.size() <= 2 || isValidSitePhotoMeta(photos[2])) &&
+             (photos.size() <= 3 || isValidSitePhotoMeta(photos[3])) &&
+             (photos.size() <= 4 || isValidSitePhotoMeta(photos[4])) &&
+             (photos.size() <= 5 || isValidSitePhotoMeta(photos[5])) &&
+             (photos.size() <= 6 || isValidSitePhotoMeta(photos[6])) &&
+             (photos.size() <= 7 || isValidSitePhotoMeta(photos[7])) &&
+             (photos.size() <= 8 || isValidSitePhotoMeta(photos[8])) &&
+             (photos.size() <= 9 || isValidSitePhotoMeta(photos[9]));
+    }
+
+    function isValidSiteQuickAnswers(qa) {
+      return qa is map &&
+             qa.keys().hasOnly([
+               'monsoonWaterLogging',
+               'roadNoisy',
+               'windDirection'
+             ]) &&
+             qa.keys().hasAll([
+               'monsoonWaterLogging',
+               'roadNoisy',
+               'windDirection'
+             ]) &&
+             qa.monsoonWaterLogging is string &&
+             qa.monsoonWaterLogging in ['yes', 'no', 'unknown'] &&
+             qa.roadNoisy is string &&
+             qa.roadNoisy in ['yes', 'no', 'unknown'] &&
+             qa.windDirection is string &&
+             qa.windDirection in ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'unknown'];
+    }
+
+    function isValidResolvedLocation(loc) {
+      return loc == null ||
+             (loc is map &&
+              loc.keys().hasOnly(['lat', 'lng', 'placeName', 'source']) &&
+              loc.keys().hasAll(['lat', 'lng', 'placeName', 'source']) &&
+              loc.lat is number &&
+              loc.lat >= -90 &&
+              loc.lat <= 90 &&
+              loc.lng is number &&
+              loc.lng >= -180 &&
+              loc.lng <= 180 &&
+              loc.placeName is string &&
+              loc.placeName.size() <= 200 &&
+              loc.source is string &&
+              loc.source in ['gps', 'geocoding', 'manual', 'manual_edit']);
+    }
+
+    function isValidAirQualityHint(air) {
+      return air == null ||
+             (air is map &&
+              air.keys().hasOnly([
+                'pm2_5',
+                'pm10',
+                'europeanAqi',
+                'usAqi',
+                'fetchedAt',
+                'creditUrl',
+                'disclaimer'
+              ]) &&
+              air.keys().hasAll([
+                'pm2_5',
+                'pm10',
+                'europeanAqi',
+                'usAqi',
+                'fetchedAt',
+                'creditUrl',
+                'disclaimer'
+              ]) &&
+              (air.pm2_5 == null ||
+               (air.pm2_5 is number &&
+                air.pm2_5 >= 0 &&
+                air.pm2_5 <= 10000)) &&
+              (air.pm10 == null ||
+               (air.pm10 is number &&
+                air.pm10 >= 0 &&
+                air.pm10 <= 10000)) &&
+              (air.europeanAqi == null ||
+               (air.europeanAqi is number &&
+                air.europeanAqi >= 0 &&
+                air.europeanAqi <= 5000)) &&
+              (air.usAqi == null ||
+               (air.usAqi is number &&
+                air.usAqi >= 0 &&
+                air.usAqi <= 5000)) &&
+              isValidTimestampOrIsoString(air.fetchedAt) &&
+              air.creditUrl is string &&
+              air.creditUrl == 'https://open-meteo.com/' &&
+              air.disclaimer is string &&
+              air.disclaimer.size() >= 1 &&
+              air.disclaimer.size() <= 300);
+    }
+
+    function isValidSunPathSummary(sun) {
+      return sun == null ||
+             (sun is map &&
+              sun.keys().hasOnly([
+                'dateIso',
+                'sunriseIso',
+                'sunsetIso',
+                'noonAltitudeDeg',
+                'noonAzimuthDeg'
+              ]) &&
+              sun.keys().hasAll([
+                'dateIso',
+                'sunriseIso',
+                'sunsetIso',
+                'noonAltitudeDeg',
+                'noonAzimuthDeg'
+              ]) &&
+              isValidTimestampOrIsoString(sun.dateIso) &&
+              (sun.sunriseIso == null || isValidTimestampOrIsoString(sun.sunriseIso)) &&
+              (sun.sunsetIso == null || isValidTimestampOrIsoString(sun.sunsetIso)) &&
+              sun.noonAltitudeDeg is number &&
+              sun.noonAltitudeDeg >= -90 &&
+              sun.noonAltitudeDeg <= 90 &&
+              sun.noonAzimuthDeg is number &&
+              sun.noonAzimuthDeg >= -360 &&
+              sun.noonAzimuthDeg <= 360);
+    }
+
+    function isValidSiteStudy(data, projectId) {
+      return hasOnlyAllowedFields([
+               'projectId',
+               'photos',
+               'quickAnswers',
+               'environmentNotes',
+               'location',
+               'airHint',
+               'sunSummary',
+               'voiceNotes',
+               'siteHints',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'projectId',
+               'photos',
+               'quickAnswers',
+               'environmentNotes',
+               'location',
+               'airHint',
+               'sunSummary',
+               'voiceNotes',
+               'siteHints',
+               'updatedAt'
+             ]) &&
+             data.projectId is string &&
+             data.projectId.size() >= 1 &&
+             data.projectId.size() <= 128 &&
+             data.projectId == projectId &&
+             isValidSitePhotoMetaList(data.photos) &&
+             isValidSiteQuickAnswers(data.quickAnswers) &&
+             data.environmentNotes is list &&
+             data.environmentNotes.size() <= 25 &&
+             isValidResolvedLocation(data.location) &&
+             isValidAirQualityHint(data.airHint) &&
+             isValidSunPathSummary(data.sunSummary) &&
+             data.voiceNotes is list &&
+             data.voiceNotes.size() <= 25 &&
+             data.siteHints is list &&
+             data.siteHints.size() <= 50 &&
+             isValidTimestampOrIsoString(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -721,6 +986,33 @@ service cloud.firestore {
                        isValidProject(request.resource.data, sessionId, projectId);
       allow delete: if isOwner(sessionId) &&
                        resource.data.sessionId == sessionId;
+
+      // Step 7 owner shrunk site study photos (owner-private, strictly < 1 MiB per doc)
+      match /sitePhotos/{photoId} {
+        allow read: if isOwner(sessionId);
+        allow create: if isOwner(sessionId) &&
+                         isValidSitePhoto(request.resource.data, photoId);
+        allow update: if isOwner(sessionId) &&
+                         resource.data.photoId == photoId &&
+                         areImmutableFieldsUnchanged(['photoId', 'capturedAt']) &&
+                         isValidSitePhoto(request.resource.data, photoId);
+        allow delete: if isOwner(sessionId) &&
+                         resource.data.photoId == photoId;
+      }
+
+      // Step 7 owner site study metadata & hints (owner-private, single 'current' doc per project)
+      match /siteStudy/{docId} {
+        allow read: if isOwner(sessionId) && docId == 'current';
+        allow create: if isOwner(sessionId) &&
+                         docId == 'current' &&
+                         isValidSiteStudy(request.resource.data, projectId);
+        allow update: if isOwner(sessionId) &&
+                         docId == 'current' &&
+                         resource.data.projectId == projectId &&
+                         areImmutableFieldsUnchanged(['projectId']) &&
+                         isValidSiteStudy(request.resource.data, projectId);
+        allow delete: if false;
+      }
     }
 
     // Step 3 owner shrunk plan file pages (owner-private, strictly < 1 MiB per doc)

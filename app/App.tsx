@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DEFAULT_PROJECT_LIMITS,
+  type AirQualityHint,
   type DailyUsageCounter,
   type Finding,
   type Lang,
@@ -8,15 +9,20 @@ import {
   type PlanFileRecord,
   type PlanVersion,
   type ProjectLimits,
-  type ProjectRecord
+  type ProjectRecord,
+  type SitePhotoRecord,
+  type SitePhotoSlot,
+  type SiteStudy
 } from '../contract/types';
-import { formatFindingsWithTemplate, runDeterministicRuleChecks } from '../rule-engine';
+import { buildSiteHintsList, formatFindingsWithTemplate, runDeterministicRuleChecks } from '../rule-engine';
 import { loadKnowledgeSetInBrowser } from '../rule-engine/knowledgeBrowser';
 import { PlanConfirmPanel } from './components/PlanConfirmPanel';
 import { RuleCheckPanel } from './components/RuleCheckPanel';
+import { SiteStudyPanel } from './components/SiteStudyPanel';
 import { COPY } from './i18n';
 import { requestFriendlyFindings } from './lib/findingsClient';
 import { listFindingsForVersion, saveFindingsForVersion } from './lib/findingsStore';
+import { shrinkImageFile } from './lib/imageShrink';
 import { initFirebaseFromServer, type FirebaseBundle } from './lib/firebase';
 import {
   canConsumeDailyStep,
@@ -48,6 +54,16 @@ import {
   loadSessionMeta,
   saveSessionMeta
 } from './lib/projects';
+import {
+  canFetchOpenMeteoToday,
+  createEmptySiteStudy,
+  deleteSitePhoto,
+  listSitePhotos,
+  loadSiteStudy,
+  recordOpenMeteoLookup,
+  saveSitePhoto,
+  saveSiteStudy
+} from './lib/siteStudyStore';
 import { startNoteDictation, supportsSpeechDictation } from './lib/speechNote';
 
 const LOCAL_LANG_KEY = 'nirmansathi_lang';
@@ -134,6 +150,14 @@ export default function App() {
   );
   const [findingsAiUsed, setFindingsAiUsed] = useState(false);
 
+  // Step 7 site study state
+  const [siteStudy, setSiteStudy] = useState<SiteStudy>(() =>
+    createEmptySiteStudy('local_preview')
+  );
+  const [sitePhotos, setSitePhotos] = useState<SitePhotoRecord[]>([]);
+  const [siteStudyBusySave, setSiteStudyBusySave] = useState(false);
+  const [siteStudySaveStatus, setSiteStudySaveStatus] = useState<string | null>(null);
+
   const sessionUid = firebase?.sessionUser?.uid || null;
   const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
 
@@ -150,13 +174,25 @@ export default function App() {
         setPlanFiles([]);
         setVersions([]);
         setPersistedFindings([]);
+        setSitePhotos([]);
+        setSiteStudy(createEmptySiteStudy(projId || 'local_preview'));
+        setSiteStudySaveStatus(null);
         return;
       }
       try {
-        const [files, vers] = await Promise.all([
+        const [files, vers, loadedStudy, loadedPhotos] = await Promise.all([
           listPlanFiles(bundle.db, bundle.sessionUser.uid, projId),
-          listPlanVersions(bundle.db, bundle.sessionUser.uid, projId)
+          listPlanVersions(bundle.db, bundle.sessionUser.uid, projId),
+          loadSiteStudy(bundle.db, bundle.sessionUser.uid, projId),
+          listSitePhotos(bundle.db, bundle.sessionUser.uid, projId)
         ]);
+        setSitePhotos(loadedPhotos);
+        const mergedStudy = loadedStudy || createEmptySiteStudy(projId);
+        setSiteStudy({
+          ...mergedStudy,
+          photos: loadedPhotos.length > 0 ? loadedPhotos : mergedStudy.photos
+        });
+        setSiteStudySaveStatus(null);
         setPlanFiles(files);
         setVersions(vers);
         if (vers.length > 0) {
@@ -683,6 +719,103 @@ export default function App() {
     }
   };
 
+  const handleAddSitePhoto = async (slot: SitePhotoSlot, file: File) => {
+    const pid = activeProject?.projectId || 'local_preview';
+    if (sitePhotos.length >= limits.maxPhotosPerProject) {
+      throw new Error(`Maximum ${limits.maxPhotosPerProject} site photos per project.`);
+    }
+    const shrunk = await shrinkImageFile(file, 1024);
+    let record: SitePhotoRecord;
+    if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+      record = await saveSitePhoto(
+        firebase.db,
+        sessionUid,
+        pid,
+        { slot, dataUrl: shrunk.dataUrl, bytes: shrunk.base64Bytes },
+        sitePhotos.length,
+        limits.maxPhotosPerProject
+      );
+    } else {
+      record = {
+        photoId: `photo_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        slot,
+        dataUrl: shrunk.dataUrl,
+        bytes: shrunk.base64Bytes,
+        capturedAt: new Date().toISOString()
+      };
+    }
+    const nextPhotos = [...sitePhotos, record];
+    setSitePhotos(nextPhotos);
+    setSiteStudy((prev) => ({ ...prev, projectId: pid, photos: nextPhotos }));
+    setSiteStudySaveStatus(null);
+  };
+
+  const handleRemoveSitePhoto = async (photoId: string) => {
+    const pid = activeProject?.projectId || 'local_preview';
+    if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+      await deleteSitePhoto(firebase.db, sessionUid, pid, photoId);
+    }
+    const nextPhotos = sitePhotos.filter((p) => p.photoId !== photoId);
+    setSitePhotos(nextPhotos);
+    setSiteStudy((prev) => ({ ...prev, projectId: pid, photos: nextPhotos }));
+    setSiteStudySaveStatus(null);
+  };
+
+  const handleRecordAirLookup = async (airHint: AirQualityHint, nextStudy: SiteStudy) => {
+    const pid = activeProject?.projectId || 'local_preview';
+    const updated: SiteStudy = { ...nextStudy, projectId: pid, airHint };
+    setSiteStudy(updated);
+
+    if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+      try {
+        const nextCounter = await recordOpenMeteoLookup(firebase.db, sessionUid, pid);
+        setCounter(nextCounter);
+        await saveSiteStudy(firebase.db, sessionUid, pid, updated);
+      } catch {
+        setCounter((prev) => ({
+          ...prev,
+          openMeteoLookupsByProject: {
+            ...prev.openMeteoLookupsByProject,
+            [pid]: (prev.openMeteoLookupsByProject[pid] || 0) + 1
+          }
+        }));
+      }
+    } else {
+      setCounter((prev) => ({
+        ...prev,
+        openMeteoLookupsByProject: {
+          ...prev.openMeteoLookupsByProject,
+          [pid]: (prev.openMeteoLookupsByProject[pid] || 0) + 1
+        }
+      }));
+    }
+  };
+
+  const handleSaveSiteStudy = async (studyToSave: SiteStudy) => {
+    const pid = activeProject?.projectId || studyToSave.projectId || 'local_preview';
+    setSiteStudyBusySave(true);
+    setSiteStudySaveStatus(null);
+    try {
+      const enriched: SiteStudy = {
+        ...studyToSave,
+        projectId: pid,
+        updatedAt: new Date().toISOString()
+      };
+      if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+        const saved = await saveSiteStudy(firebase.db, sessionUid, pid, enriched);
+        setSiteStudy({
+          ...saved,
+          photos: sitePhotos.length > 0 ? sitePhotos : enriched.photos
+        });
+      } else {
+        setSiteStudy(enriched);
+      }
+      setSiteStudySaveStatus(t.siteStudySavedMsg);
+    } finally {
+      setSiteStudyBusySave(false);
+    }
+  };
+
   const projectLimitReached = !canCreateProject(projects.length, limits);
 
   return (
@@ -1140,10 +1273,35 @@ export default function App() {
             activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
           }
           persistedFindings={persistedFindings}
+          siteStudy={siteStudy}
           phrasingBusy={phrasingBusy}
           findingsNoticeKind={findingsNoticeKind}
           findingsAiUsed={findingsAiUsed}
           onPolishFindings={handlePolishFindings}
+        />
+
+        <SiteStudyPanel
+          t={t}
+          lang={lang}
+          defaultCity={activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city}
+          study={siteStudy}
+          photos={sitePhotos}
+          maxPhotos={limits.maxPhotosPerProject}
+          canFetchAirToday={canFetchOpenMeteoToday(
+            counter,
+            activeProject?.projectId || 'local_preview',
+            limits.maxOpenMeteoLookupsPerProjectPerDay
+          )}
+          busySave={siteStudyBusySave}
+          saveStatus={siteStudySaveStatus}
+          onAddPhoto={handleAddSitePhoto}
+          onRemovePhoto={handleRemoveSitePhoto}
+          onChangeStudy={(updater) => {
+            setSiteStudySaveStatus(null);
+            setSiteStudy(updater);
+          }}
+          onRecordAirLookup={handleRecordAirLookup}
+          onSaveStudy={handleSaveSiteStudy}
         />
         </>
       )}

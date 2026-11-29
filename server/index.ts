@@ -2,8 +2,18 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_PROJECT_LIMITS, type Finding, type Lang } from '../contract/types';
+import {
+  DEFAULT_PROJECT_LIMITS,
+  type Finding,
+  type Lang,
+  type SitePhotoRecord
+} from '../contract/types';
 import { phraseFindingsWithGemini } from './findingWriter';
+import {
+  analyzeSitePhotosWithGemini,
+  fetchAirQualityOpenMeteo,
+  geocodeLocationOpenMeteo
+} from './siteStudy';
 import {
   getPlanReadJob,
   readPlanWithGemini,
@@ -176,6 +186,35 @@ export function createApiRouter(rootDir = ROOT_DIR) {
     const language: Lang = body.language === 'hi' || body.language === 'bn' ? body.language : 'en';
     const phrased = await phraseFindingsWithGemini(findings, language);
     res.json(phrased);
+  });
+
+  router.get('/geocode', async (req, res) => {
+    const q = String(req.query.q || '');
+    const result = await geocodeLocationOpenMeteo(q);
+    if (!result.ok) {
+      res.status(400).json(result);
+      return;
+    }
+    res.json(result);
+  });
+
+  router.get('/air-quality', async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    const result = await fetchAirQualityOpenMeteo(lat, lng);
+    if (!result.ok) {
+      res.status(502).json(result);
+      return;
+    }
+    res.json(result);
+  });
+
+  router.post('/site-photo-hints', async (req, res) => {
+    const body = (req.body || {}) as { photos?: SitePhotoRecord[]; language?: Lang };
+    const photos = Array.isArray(body.photos) ? body.photos : [];
+    const language: Lang = body.language === 'hi' || body.language === 'bn' ? body.language : 'en';
+    const out = await analyzeSitePhotosWithGemini(photos, language);
+    res.json(out);
   });
 
   return router;

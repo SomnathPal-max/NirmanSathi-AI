@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import type { Finding, FindingLabel, Lang, PlanVersion } from '../../contract/types';
+import type { Finding, FindingLabel, Lang, PlanVersion, SiteStudy } from '../../contract/types';
 import { runDeterministicRuleChecks } from '../../rule-engine/checks';
 import {
   collectBuilderQuestions,
@@ -7,6 +7,7 @@ import {
   summarizePlanStrengths
 } from '../../rule-engine/findingTemplates';
 import { loadKnowledgeSetInBrowser } from '../../rule-engine/knowledgeBrowser';
+import { applySiteStudyToFindings } from '../../rule-engine/siteHints';
 import type { Copy } from '../i18n';
 import { formatLimitOrErrorMessage } from '../lib/limits';
 
@@ -16,6 +17,7 @@ interface RuleCheckPanelProps {
   latestConfirmedVersion: PlanVersion | null;
   areaQuery: string;
   persistedFindings: Finding[];
+  siteStudy?: SiteStudy | null;
   phrasingBusy: boolean;
   findingsNoticeKind: 'template' | 'ai' | 'limit_template';
   findingsAiUsed: boolean;
@@ -47,6 +49,7 @@ export function RuleCheckPanel({
   latestConfirmedVersion,
   areaQuery,
   persistedFindings,
+  siteStudy = null,
   phrasingBusy,
   findingsNoticeKind,
   findingsAiUsed,
@@ -58,9 +61,11 @@ export function RuleCheckPanel({
     if (!latestConfirmedVersion || !latestConfirmedVersion.confirmedByOwner) return null;
     const knowledge = loadKnowledgeSetInBrowser(areaQuery || latestConfirmedVersion.planData.areaContext);
     return runDeterministicRuleChecks(latestConfirmedVersion, knowledge, {
-      locationLabel: areaQuery || latestConfirmedVersion.planData.areaContext || 'Kolkata'
+      locationLabel: siteStudy?.location?.placeName || areaQuery || latestConfirmedVersion.planData.areaContext || 'Kolkata',
+      lat: siteStudy?.location?.lat,
+      lng: siteStudy?.location?.lng
     });
-  }, [latestConfirmedVersion, areaQuery]);
+  }, [latestConfirmedVersion, areaQuery, siteStudy?.location?.lat, siteStudy?.location?.lng, siteStudy?.location?.placeName]);
 
   const templateFindings: Finding[] = useMemo(() => {
     if (!summary) return [];
@@ -71,12 +76,31 @@ export function RuleCheckPanel({
     if (!summary || !latestConfirmedVersion) return [];
     const persistedMatches =
       persistedFindings.length === summary.findings.length &&
-      persistedFindings.every(
-        (pf) => pf.versionId === latestConfirmedVersion.versionId && pf.language === lang
-      );
+      persistedFindings.every((pf, idx) => {
+        const base = summary.findings[idx];
+        return (
+          base &&
+          pf.versionId === latestConfirmedVersion.versionId &&
+          pf.language === lang &&
+          pf.numbersUsed.length === base.numbersUsed.length &&
+          pf.numbersUsed.every((m, mi) => m.value === base.numbersUsed[mi]?.value)
+        );
+      });
     const chosen = persistedMatches ? persistedFindings : templateFindings;
-    return [...chosen].sort((a, b) => LABEL_RANK[a.label] - LABEL_RANK[b.label]);
-  }, [summary, latestConfirmedVersion, persistedFindings, templateFindings, lang]);
+    const withSite = siteStudy
+      ? applySiteStudyToFindings(chosen, siteStudy, latestConfirmedVersion.planData, lang)
+      : chosen;
+    return [...withSite].sort((a, b) => LABEL_RANK[a.label] - LABEL_RANK[b.label]);
+  }, [summary, latestConfirmedVersion, persistedFindings, templateFindings, siteStudy, lang]);
+
+  const activeCounts = useMemo(
+    () => ({
+      mustFix: activeFindings.filter((f) => f.label === 'Must fix').length,
+      askEngineer: activeFindings.filter((f) => f.label === 'Ask engineer').length,
+      looksFine: activeFindings.filter((f) => f.label === 'Looks fine').length
+    }),
+    [activeFindings]
+  );
 
   const strengths = useMemo(
     () => summarizePlanStrengths(activeFindings, lang),
@@ -139,13 +163,13 @@ export function RuleCheckPanel({
         <>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }} data-testid="checks-summary-counts">
             <span className="badge conf-low">
-              {t.labelMustFix}: {summary.counts.mustFix}
+              {t.labelMustFix}: {activeCounts.mustFix}
             </span>
             <span className="badge badge-warn">
-              {t.labelAskEngineer}: {summary.counts.askEngineer}
+              {t.labelAskEngineer}: {activeCounts.askEngineer}
             </span>
             <span className="badge badge-ok">
-              {t.labelLooksFine}: {summary.counts.looksFine}
+              {t.labelLooksFine}: {activeCounts.looksFine}
             </span>
           </div>
 
