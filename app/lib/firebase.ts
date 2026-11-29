@@ -1,4 +1,4 @@
-import { initializeApp, type FirebaseApp } from 'firebase/app';
+import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, signInAnonymously, type Auth, type User } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
 
@@ -12,8 +12,11 @@ export interface FirebaseBundle {
   authNotice: string | null;
 }
 
-/** Fetches Firebase public config from the server and opens a silent session without a login wall. */
-export async function initFirebaseFromServer(): Promise<FirebaseBundle> {
+/**
+ * Fetches Firebase public config from the server.
+ * When readOnlyPublic=true (public share-link route), connects to Firestore WITHOUT signing in.
+ */
+export async function initFirebaseFromServer(readOnlyPublic = false): Promise<FirebaseBundle> {
   const res = await fetch('/api/firebase-config');
   if (!res.ok) {
     return {
@@ -40,16 +43,32 @@ export async function initFirebaseFromServer(): Promise<FirebaseBundle> {
   }
 
   const cfg = data.config;
-  const app = initializeApp({
-    apiKey: cfg.apiKey,
-    authDomain: cfg.authDomain,
-    projectId: cfg.projectId,
-    appId: cfg.appId
-  });
+  const existingApps = getApps();
+  const app =
+    existingApps.length > 0
+      ? existingApps[0]
+      : initializeApp({
+          apiKey: cfg.apiKey,
+          authDomain: cfg.authDomain,
+          projectId: cfg.projectId,
+          appId: cfg.appId
+        });
   const auth = getAuth(app);
   const db = cfg.firestoreDatabaseId
     ? getFirestore(app, cfg.firestoreDatabaseId)
     : getFirestore(app);
+
+  if (readOnlyPublic) {
+    return {
+      configured: true,
+      app,
+      auth: null,
+      db,
+      projectId: cfg.projectId,
+      sessionUser: null,
+      authNotice: null
+    };
+  }
 
   let sessionUser: User | null = auth.currentUser;
   let authNotice: string | null = null;

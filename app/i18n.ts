@@ -223,6 +223,32 @@ export interface Copy {
   recordingWalkthroughBtn: string;
   downloadWalkthroughBtn: string;
   unsupportedRecordingMsg: string;
+  // Step 11: Share packet & delete-my-data
+  shareDeleteHeading: string;
+  shareDeleteIntro: string;
+  shareSectionTitle: string;
+  shareSectionNote: string;
+  shareLockedNote: string;
+  createShareBtn: string;
+  turnOffShareBtn: string;
+  turnOnShareBtn: string;
+  shareActiveBadge: string;
+  shareOffBadge: string;
+  copyShareBtn: string;
+  shareCopiedMsg: string;
+  deleteSectionTitle: string;
+  deleteSectionNote: string;
+  deleteMyDataBtn: string;
+  confirmDeleteAllBtn: string;
+  deletingDataBtn: string;
+  cancelDeleteBtn: string;
+  deleteVerifiedMsg: string;
+  deletePartialMsg: string;
+  shareReadOnlySubtitle: string;
+  shareBackHomeLink: string;
+  shareLoadingMsg: string;
+  shareUnavailableTitle: string;
+  shareUnavailableBody: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -460,7 +486,37 @@ export const COPY: Record<Lang, Copy> = {
     recordingWalkthroughBtn: 'Recording preview walkthrough (~15s)...',
     downloadWalkthroughBtn: 'Download walkthrough video',
     unsupportedRecordingMsg:
-      'This browser cannot record video directly from a 3D canvas (e.g., iOS Safari lacks captureStream) — interactive 3D view still works above.'
+      'This browser cannot record video directly from a 3D canvas (e.g., iOS Safari lacks captureStream) — interactive 3D view still works above.',
+    shareDeleteHeading: 'Share Report & Delete My Data',
+    shareDeleteIntro:
+      'Create a read-only link for your family, builder, or engineer (no sign-in needed), turn it off anytime, or erase all stored data permanently.',
+    shareSectionTitle: 'Read-Only Share Packet',
+    shareSectionNote:
+      'Copies current confirmed measurements, findings with sources, builder questions, site hints, and 3D view into an unguessable link.',
+    shareLockedNote: 'Confirm your measurements above before generating a share link.',
+    createShareBtn: 'Create share link',
+    turnOffShareBtn: 'Turn off sharing',
+    turnOnShareBtn: 'Turn sharing back on',
+    shareActiveBadge: 'Link active (no sign-in required)',
+    shareOffBadge: 'Sharing turned off',
+    copyShareBtn: 'Copy share link',
+    shareCopiedMsg: 'Link copied!',
+    deleteSectionTitle: 'Delete My Data',
+    deleteSectionNote:
+      'Deletes all projects, plan pages, plot photos, findings, versions, voice notes, daily counts, and active share links in small batches and verifies removal.',
+    deleteMyDataBtn: 'Delete my data',
+    confirmDeleteAllBtn: 'Yes, delete everything',
+    deletingDataBtn: 'Deleting & verifying...',
+    cancelDeleteBtn: 'Cancel',
+    deleteVerifiedMsg: 'All your files, photos, versions, and share links are gone (verified).',
+    deletePartialMsg:
+      'Today’s free database write limit paused cleanup midway — some records remain and can be deleted tomorrow.',
+    shareReadOnlySubtitle: 'Read-only second-opinion report shared by the homeowner',
+    shareBackHomeLink: 'Open NirmanSathi home',
+    shareLoadingMsg: 'Loading shared report...',
+    shareUnavailableTitle: 'Share link unavailable',
+    shareUnavailableBody:
+      'This share link has been turned off by the owner, deleted, or never existed.'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -693,9 +749,39 @@ export const COPY: Record<Lang, Copy> = {
     walkthroughNotice: 'preview walkthrough (पुष्ट नक़्शे से बना कैमरा वॉक — AI वीडियो नहीं)',
     recordWalkthroughBtn: 'प्रीव्यू वॉकथ्रू रिकॉर्ड करें (~15 सेकंड)',
     recordingWalkthroughBtn: 'प्रीव्यू वॉकथ्रू रिकॉर्ड हो रहा है (~15s)...',
-    downloadWalkthroughBtn: 'वॉकथ्रू वीडियो डाउनलोड करें',
+    downloadWalkthroughBtn: 'वॉकथू वीडियो डाउनलोड करें',
     unsupportedRecordingMsg:
-      'यह ब्राउज़र 3D कैनवास से सीधे वीडियो रिकॉर्ड नहीं कर सकता (जैसे कुछ मोबाइल ब्राउज़र में captureStream नहीं होता) — ऊपर 3D दृश्य फिर भी काम करता है।'
+      'यह ब्राउज़र 3D कैनवास से सीधे वीडियो रिकॉर्ड नहीं कर सकता (जैसे कुछ मोबाइल ब्राउज़र में captureStream नहीं होता) — ऊपर 3D दृश्य फिर भी काम करता है।',
+    shareDeleteHeading: 'रिपोर्ट साझा करें और मेरा डेटा हटाएँ',
+    shareDeleteIntro:
+      'परिवार, ठेकेदार या इंजीनियर के लिए बिना साइन-इन वाला रीड-ओनली लिंक बनाएँ, इसे कभी भी बंद करें, या अपना सारा सहेजा गया डेटा हमेशा के लिए हटाएँ।',
+    shareSectionTitle: 'रीड-ओनली शेयर पैकेट',
+    shareSectionNote:
+      'आपके पुष्ट माप, स्रोतों सहित निष्कर्ष, ठेकेदार से पूछने वाले सवाल, ज़मीन के संकेत और 3D दृश्य की एक कॉपी अनदेखे लिंक में सहेजता है।',
+    shareLockedNote: 'शेयर लिंक बनाने से पहले ऊपर अपने माप की पुष्टि करें।',
+    createShareBtn: 'शेयर लिंक बनाएँ',
+    turnOffShareBtn: 'शेयरिंग बंद करें',
+    turnOnShareBtn: 'शेयरिंग फिर चालू करें',
+    shareActiveBadge: 'लिंक चालू है (साइन-इन ज़रूरी नहीं)',
+    shareOffBadge: 'शेयरिंग बंद कर दी गई है',
+    copyShareBtn: 'शेयर लिंक कॉपी करें',
+    shareCopiedMsg: 'लिंक कॉपी हो गया!',
+    deleteSectionTitle: 'मेरा डेटा हटाएँ',
+    deleteSectionNote:
+      'छोटे बैच में आपके सभी प्रोजेक्ट, नक़्शे के पेज, ज़मीन की फ़ोटो, निष्कर्ष, वर्ज़न, वॉइस नोट्स, दैनिक गिनती और चालू शेयर लिंक हटाकर पुष्टि करता है।',
+    deleteMyDataBtn: 'मेरा डेटा हटाएँ',
+    confirmDeleteAllBtn: 'हाँ, सब कुछ हटाएँ',
+    deletingDataBtn: 'हटाया और जाँचा जा रहा है...',
+    cancelDeleteBtn: 'रद्द करें',
+    deleteVerifiedMsg: 'आपकी सभी फ़ाइलें, फ़ोटो, वर्ज़न और शेयर लिंक हटा दिए गए हैं (जाँच पूरी)।',
+    deletePartialMsg:
+      'आज की मुफ़्त डेटाबेस लिखने की सीमा के कारण सफ़ाई बीच में रुक गई — कुछ रिकॉर्ड बचे हैं जिन्हें कल हटाया जा सकता है।',
+    shareReadOnlySubtitle: 'घर-मालिक द्वारा साझा की गई रीड-ओनली दूसरी राय रिपोर्ट',
+    shareBackHomeLink: 'निर्माणसाथी होम खोलें',
+    shareLoadingMsg: 'साझा की गई रिपोर्ट लोड हो रही है...',
+    shareUnavailableTitle: 'शेयर लिंक उपलब्ध नहीं है',
+    shareUnavailableBody:
+      'यह शेयर लिंक मालिक द्वारा बंद कर दिया गया है, हटाया जा चुका है, या मौजूद ही नहीं था।'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -930,6 +1016,36 @@ export const COPY: Record<Lang, Copy> = {
     recordingWalkthroughBtn: 'প্রিভিউ ওয়াকথ্রু রেকর্ড হচ্ছে (~15s)...',
     downloadWalkthroughBtn: 'ওয়াকথ্রু ভিডিও ডাউনলোড করুন',
     unsupportedRecordingMsg:
-      'এই ব্রাউজারে 3D ক্যানভাস থেকে সরাসরি ভিডিও রেকর্ড করা যায় না (যেমন কিছু মোবাইল ব্রাউজারে captureStream থাকে না) — তবুও ওপরের 3D দৃশ্য কাজ করে।'
+      'এই ব্রাউজারে 3D ক্যানভাস থেকে সরাসরি ভিডিও রেকর্ড করা যায় না (যেমন কিছু মোবাইল ব্রাউজারে captureStream থাকে না) — তবুও ওপরের 3D দৃশ্য কাজ করে।',
+    shareDeleteHeading: 'রিপোর্ট শেয়ার করুন ও আমার ডেটা মুছুন',
+    shareDeleteIntro:
+      'পরিবার, ঠিকাদার বা ইঞ্জিনিয়ারের জন্য সাইন-ইন ছাড়াই দেখার মতো রিড-অনলি লিঙ্ক তৈরি করুন, যেকোনো সময় বন্ধ করুন, বা আপনার সব সংরক্ষিত ডেটা চিরতরে মুছে ফেলুন।',
+    shareSectionTitle: 'রিড-অনলি শেয়ার প্যাকেট',
+    shareSectionNote:
+      'আপনার নিশ্চিত করা মাপ, উৎসসহ ফলাফল, ঠিকাদারকে জিজ্ঞাসা করার প্রশ্ন, জমির ইঙ্গিত এবং 3D দৃশ্যের একটি কপি অজানা লিঙ্কে সংরক্ষণ করে।',
+    shareLockedNote: 'শেয়ার লিঙ্ক তৈরি করার আগে ওপরে আপনার মাপ নিশ্চিত করুন।',
+    createShareBtn: 'শেয়ার লিঙ্ক তৈরি করুন',
+    turnOffShareBtn: 'শেয়ারিং বন্ধ করুন',
+    turnOnShareBtn: 'শেয়ারিং আবার চালু করুন',
+    shareActiveBadge: 'লিঙ্ক চালু আছে (সাইন-ইন লাগবে না)',
+    shareOffBadge: 'শেয়ারিং বন্ধ করা হয়েছে',
+    copyShareBtn: 'শেয়ার লিঙ্ক কপি করুন',
+    shareCopiedMsg: 'লিঙ্ক কপি হয়েছে!',
+    deleteSectionTitle: 'আমার ডেটা মুছুন',
+    deleteSectionNote:
+      'ছোট ব্যাচে আপনার সব প্রজেক্ট, নকশার পাতা, জমির ছবি, ফলাফল, ভার্সন, ভয়েস নোট, দৈনিক গণনা এবং চালু শেয়ার লিঙ্ক মুছে যাচাই করে।',
+    deleteMyDataBtn: 'আমার ডেটা মুছুন',
+    confirmDeleteAllBtn: 'হ্যাঁ, সবকিছু মুছে ফেলুন',
+    deletingDataBtn: 'মুছে ফেলা ও যাচাই হচ্ছে...',
+    cancelDeleteBtn: 'বাতিল করুন',
+    deleteVerifiedMsg: 'আপনার সব ফাইল, ছবি, ভার্সন এবং শেয়ার লিঙ্ক মুছে গেছে (যাচাই সম্পন্ন)।',
+    deletePartialMsg:
+      'আজকের ফ্রি ডেটাবেস লেখার সীমা পূর্ণ হওয়ায় পরিষ্কার করা মাঝপথে থেমেছে — কিছু রেকর্ড বাকি আছে যা আগামীকাল মুছে ফেলা যাবে।',
+    shareReadOnlySubtitle: 'বাড়ির মালিকের শেয়ার করা রিড-অনলি দ্বিতীয় মতামত রিপোর্ট',
+    shareBackHomeLink: 'নির্মাণসাথী হোম খুলুন',
+    shareLoadingMsg: 'শেয়ার করা রিপোর্ট লোড হচ্ছে...',
+    shareUnavailableTitle: 'শেয়ার লিঙ্ক পাওয়া যাচ্ছে না',
+    shareUnavailableBody:
+      'এই শেয়ার লিঙ্কটি মালিক বন্ধ করেছেন, মুছে ফেলেছেন, অথবা এটি কখনোই ছিল না।'
   }
 };

@@ -11,6 +11,7 @@ import {
   type PlanVersion,
   type ProjectLimits,
   type ProjectRecord,
+  type SharePacket,
   type SitePhotoRecord,
   type SitePhotoSlot,
   type SiteStudy
@@ -27,6 +28,8 @@ import { FixesPanel } from './components/FixesPanel';
 import { HouseViewer3D } from '../viewer-3d/HouseViewer3D';
 import { PlanConfirmPanel } from './components/PlanConfirmPanel';
 import { RuleCheckPanel } from './components/RuleCheckPanel';
+import { ShareAndDeletePanel } from './components/ShareAndDeletePanel';
+import { SharePacketView } from './components/SharePacketView';
 import { SiteStudyPanel } from './components/SiteStudyPanel';
 import { COPY } from './i18n';
 import { listFixDecisions, saveFixDecision } from './lib/fixVersionsStore';
@@ -74,6 +77,14 @@ import {
   saveSitePhoto,
   saveSiteStudy
 } from './lib/siteStudyStore';
+import {
+  buildSharePacketSnapshot,
+  createSharePacket,
+  deleteAllOwnerDataBatched,
+  generateShareToken,
+  listSharesForSessionProject,
+  setSharePacketActive
+} from './lib/shareAndDeleteStore';
 import { startNoteDictation, supportsSpeechDictation } from './lib/speechNote';
 
 const LOCAL_LANG_KEY = 'nirmansathi_lang';
@@ -97,7 +108,21 @@ function readStoredConsent(): boolean {
   }
 }
 
+function parseShareTokenFromPath(): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = window.location.pathname.match(/^\/share\/([A-Za-z0-9_-]{8,128})\/?$/);
+  return match ? match[1] : null;
+}
+
 export default function App() {
+  const shareToken = parseShareTokenFromPath();
+  if (shareToken) {
+    return <SharePacketView token={shareToken} initialLang={readStoredLang()} />;
+  }
+  return <OwnerWorkspaceApp />;
+}
+
+function OwnerWorkspaceApp() {
   const [lang, setLang] = useState<Lang>(readStoredLang);
   const t = COPY[lang];
 
@@ -175,6 +200,16 @@ export default function App() {
   const [lastRerunBanner, setLastRerunBanner] = useState<string | null>(null);
   const [fixRegressions, setFixRegressions] = useState<Finding[]>([]);
 
+  // Step 11 share packet & batched delete-my-data state
+  const [localSessionId] = useState<string>(
+    () => `local_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`
+  );
+  const [activeSharePacket, setActiveSharePacket] = useState<SharePacket | null>(null);
+  const [shareBusy, setShareBusy] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteProgressMsg, setDeleteProgressMsg] = useState<string | null>(null);
+  const [deleteDoneMsg, setDeleteDoneMsg] = useState<string | null>(null);
+
   const sessionUid = firebase?.sessionUser?.uid || null;
   const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
 
@@ -198,16 +233,21 @@ export default function App() {
         setAcceptedProposalIds([]);
         setLastRerunBanner(null);
         setFixRegressions([]);
+        setActiveSharePacket(null);
         return;
       }
       try {
-        const [files, vers, loadedStudy, loadedPhotos, decisions] = await Promise.all([
+        const [files, vers, loadedStudy, loadedPhotos, decisions, shares] = await Promise.all([
           listPlanFiles(bundle.db, bundle.sessionUser.uid, projId),
           listPlanVersions(bundle.db, bundle.sessionUser.uid, projId),
           loadSiteStudy(bundle.db, bundle.sessionUser.uid, projId),
           listSitePhotos(bundle.db, bundle.sessionUser.uid, projId),
-          listFixDecisions(bundle.db, bundle.sessionUser.uid, projId)
+          listFixDecisions(bundle.db, bundle.sessionUser.uid, projId),
+          listSharesForSessionProject(bundle.db, bundle.sessionUser.uid, projId)
         ]);
+        const latestShare =
+          [...shares].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] || null;
+        setActiveSharePacket(latestShare);
         setRejectedProposalIds(decisions.filter((d) => d.status === 'rejected').map((d) => d.proposalId));
         setAcceptedProposalIds(decisions.filter((d) => d.status === 'accepted').map((d) => d.proposalId));
         setLastRerunBanner(null);
@@ -983,6 +1023,178 @@ export default function App() {
     }
   };
 
+  const handleCreateShare = async () => {
+    const currentVer = versions[0];
+    if (!currentVer) return;
+    setShareBusy(true);
+    setDeleteDoneMsg(null);
+    setBannerError(null);
+    try {
+      const areaStr = activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city;
+      const knowledge = loadKnowledgeSetInBrowser(areaStr);
+      const findingsForShare =
+        persistedFindings.length > 0
+          ? persistedFindings
+          : formatFindingsWithTemplate(
+              runDeterministicRuleChecks(currentVer, knowledge, {
+                locationLabel: siteStudy?.location?.placeName || areaStr,
+                lat: siteStudy?.location?.lat,
+                lng: siteStudy?.location?.lng
+              }).findings,
+              lang
+            );
+      const snapshot = buildSharePacketSnapshot({
+        projectTitle: activeProject?.title || title || 'My House Plan',
+        latestVersion: currentVer,
+        findings: findingsForShare,
+        siteStudy,
+        lang
+      });
+
+      if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+        const created = await createSharePacket(firebase.db, {
+          projectId: activeProject.projectId,
+          sessionId: sessionUid,
+          snapshot
+        });
+        setActiveSharePacket(created);
+      } else {
+        const now = new Date().toISOString();
+        const localPacket: SharePacket = {
+          token: generateShareToken(),
+          projectId: activeProject?.projectId || 'local_preview',
+          sessionId: localSessionId,
+          active: true,
+          snapshot,
+          createdAt: now,
+          updatedAt: now
+        };
+        const res = await fetch('/api/local-shares', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(localPacket)
+        });
+        const data = await res.json();
+        if (!res.ok || !data?.ok || !data?.packet) {
+          throw new Error(data?.message || 'Share creation failed');
+        }
+        setActiveSharePacket(data.packet as SharePacket);
+      }
+    } catch (err) {
+      setBannerError(formatLimitOrErrorMessage(classifyError(err), lang));
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleToggleShareActive = async (active: boolean) => {
+    if (!activeSharePacket) return;
+    setShareBusy(true);
+    setBannerError(null);
+    try {
+      if (firebase?.configured && firebase.db) {
+        await setSharePacketActive(firebase.db, activeSharePacket.token, active);
+        setActiveSharePacket({
+          ...activeSharePacket,
+          active,
+          updatedAt: new Date().toISOString()
+        });
+      } else {
+        const res = await fetch(
+          `/api/local-shares/${encodeURIComponent(activeSharePacket.token)}/active`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ active })
+          }
+        );
+        const data = await res.json();
+        if (!res.ok || !data?.ok || !data?.packet) {
+          throw new Error(data?.message || 'Unable to update sharing state');
+        }
+        setActiveSharePacket(data.packet as SharePacket);
+      }
+    } catch (err) {
+      setBannerError(formatLimitOrErrorMessage(classifyError(err), lang));
+    } finally {
+      setShareBusy(false);
+    }
+  };
+
+  const handleDeleteAllMyData = async () => {
+    setDeleteBusy(true);
+    setDeleteProgressMsg(null);
+    setDeleteDoneMsg(null);
+    setBannerError(null);
+    try {
+      let completed = true;
+      if (firebase?.configured && firebase.db && firebase.sessionUser) {
+        const res = await deleteAllOwnerDataBatched(
+          firebase.db,
+          firebase.auth,
+          firebase.sessionUser,
+          (deletedSoFar, total) => {
+            setDeleteProgressMsg(`${deletedSoFar} / ${total}`);
+          }
+        );
+        completed = res.completed;
+      } else {
+        const res = await fetch(
+          `/api/local-shares/session/${encodeURIComponent(localSessionId)}`,
+          { method: 'DELETE' }
+        );
+        if (!res.ok) {
+          throw new Error('Local share deletion failed');
+        }
+      }
+
+      if (!completed) {
+        setDeleteDoneMsg(t.deletePartialMsg);
+        return;
+      }
+
+      try {
+        localStorage.removeItem(LOCAL_LANG_KEY);
+        localStorage.removeItem(LOCAL_CONSENT_KEY);
+      } catch {
+        // ignore storage errors
+      }
+      setProjects([]);
+      setSelectedProjectId(null);
+      setPlanFiles([]);
+      setLocalPreviewPages([]);
+      setVersions([]);
+      setPersistedFindings([]);
+      setDraftPlan(null);
+      setDraftConfirmed(false);
+      setSitePhotos([]);
+      setSiteStudy(createEmptySiteStudy('local_preview'));
+      setSiteStudySaveStatus(null);
+      setRejectedProposalIds([]);
+      setAcceptedProposalIds([]);
+      setLastRerunBanner(null);
+      setFixRegressions([]);
+      setActiveSharePacket(null);
+      setCounter({
+        sessionId: '',
+        dateKey: getUtcDateKey(),
+        planReadingsUsed: 0,
+        findingWordsUsed: 0,
+        voiceWalksUsed: 0,
+        openMeteoLookupsByProject: {}
+      });
+      if (firebase?.configured) {
+        setFirebase((prev) => (prev ? { ...prev, sessionUser: null } : prev));
+      }
+      setDeleteDoneMsg(t.deleteVerifiedMsg);
+    } catch (err) {
+      setBannerError(formatLimitOrErrorMessage(classifyError(err), lang));
+    } finally {
+      setDeleteBusy(false);
+      setDeleteProgressMsg(null);
+    }
+  };
+
   const projectLimitReached = !canCreateProject(projects.length, limits);
 
   return (
@@ -1504,6 +1716,20 @@ export default function App() {
           }
           lat={siteStudy?.location?.lat ?? 22.5726}
           lng={siteStudy?.location?.lng ?? 88.3639}
+        />
+
+        <ShareAndDeletePanel
+          t={t}
+          lang={lang}
+          latestConfirmedVersion={versions[0] || null}
+          activeSharePacket={activeSharePacket}
+          shareBusy={shareBusy}
+          deleteBusy={deleteBusy}
+          deleteProgressMsg={deleteProgressMsg}
+          deleteDoneMsg={deleteDoneMsg}
+          onCreateShare={handleCreateShare}
+          onToggleShareActive={handleToggleShareActive}
+          onDeleteAllMyData={handleDeleteAllMyData}
         />
         </>
       )}

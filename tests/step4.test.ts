@@ -192,6 +192,6 @@ describe('Step 4 Plan Reader, Validation, Priority Review, and Immutable Version
     const rulesText = fs.readFileSync(path.resolve('firestore.rules'), 'utf8');
     expect(rulesText).toContain('match /sessions/{sessionId}/projects/{projectId}/versions/{versionId}');
     expect(rulesText).toContain('allow update: if false;');
-    expect(rulesText).toContain('allow delete: if false;');
+    expect(rulesText).toContain('allow delete: if isOwner(sessionId);');
   });
 });

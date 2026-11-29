@@ -148,6 +148,19 @@ service cloud.firestore {
     //   - voiceWalksUsed: int (required, 0..100)
     //   - openMeteoLookupsByProject: map (required, size <= 50)
     //
+    // Collection: shares
+    // Document ID: {shareToken} (unguessable 24..128 char token)
+    // Fields:
+    //   - token: string (required, 24..128 chars, must equal shareToken, immutable)
+    //   - projectId: string (required, 1..128 chars, immutable)
+    //   - sessionId: string (required, 1..128 chars, must equal request.auth.uid on create, immutable)
+    //   - active: bool (required)
+    //   - snapshot: map (required) with projectTitle (1..200 chars), versionNumber (int 1..10000),
+    //       planData (PlanData), findings (list <= 200), builderQuestions (list <= 200),
+    //       siteStudySummary (map | null), language (in ['en', 'hi', 'bn'])
+    //   - createdAt: timestamp | ISO-8601 string (<= 64 chars) (required, immutable)
+    //   - updatedAt: timestamp | ISO-8601 string (<= 64 chars) (required)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -1033,6 +1046,98 @@ service cloud.firestore {
              data.status in ['proposed', 'accepted', 'rejected'];
     }
 
+    function isValidSiteStudySummary(summary) {
+      return summary == null ||
+             (summary is map &&
+              summary.keys().hasOnly([
+                'siteHints',
+                'airHint',
+                'sunSummary'
+              ]) &&
+              summary.keys().hasAll([
+                'siteHints',
+                'airHint',
+                'sunSummary'
+              ]) &&
+              summary.siteHints is list &&
+              summary.siteHints.size() <= 50 &&
+              isValidAirQualityHint(summary.airHint) &&
+              isValidSunPathSummary(summary.sunSummary));
+    }
+
+    function isValidSharePacketSnapshot(snapshot) {
+      return snapshot is map &&
+             snapshot.keys().hasOnly([
+               'projectTitle',
+               'versionNumber',
+               'planData',
+               'findings',
+               'builderQuestions',
+               'siteStudySummary',
+               'language'
+             ]) &&
+             snapshot.keys().hasAll([
+               'projectTitle',
+               'versionNumber',
+               'planData',
+               'findings',
+               'builderQuestions',
+               'siteStudySummary',
+               'language'
+             ]) &&
+             snapshot.projectTitle is string &&
+             snapshot.projectTitle.size() <= 200 &&
+             snapshot.versionNumber is int &&
+             snapshot.versionNumber >= 1 &&
+             snapshot.versionNumber <= 10000 &&
+             isValidPlanData(snapshot.planData) &&
+             snapshot.findings is list &&
+             snapshot.findings.size() <= 200 &&
+             (snapshot.findings.size() == 0 || snapshot.findings[0] is map) &&
+             snapshot.builderQuestions is list &&
+             snapshot.builderQuestions.size() <= 200 &&
+             (snapshot.builderQuestions.size() == 0 ||
+              (snapshot.builderQuestions[0] is string &&
+               snapshot.builderQuestions[0].size() <= 2000)) &&
+             isValidSiteStudySummary(snapshot.siteStudySummary) &&
+             isValidLanguage(snapshot.language);
+    }
+
+    function isValidSharePacket(data, shareToken) {
+      return hasOnlyAllowedFields([
+               'token',
+               'projectId',
+               'sessionId',
+               'active',
+               'snapshot',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             hasRequiredFields([
+               'token',
+               'projectId',
+               'sessionId',
+               'active',
+               'snapshot',
+               'createdAt',
+               'updatedAt'
+             ]) &&
+             data.token is string &&
+             data.token.size() >= 24 &&
+             data.token.size() <= 128 &&
+             data.token == shareToken &&
+             data.projectId is string &&
+             data.projectId.size() >= 1 &&
+             data.projectId.size() <= 128 &&
+             data.sessionId is string &&
+             data.sessionId.size() >= 1 &&
+             data.sessionId.size() <= 128 &&
+             data.active is bool &&
+             isValidSharePacketSnapshot(data.snapshot) &&
+             isValidTimestampOrIsoString(data.createdAt) &&
+             isValidTimestampOrIsoString(data.updatedAt);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -1112,7 +1217,7 @@ service cloud.firestore {
                          resource.data.projectId == projectId &&
                          areImmutableFieldsUnchanged(['projectId']) &&
                          isValidSiteStudy(request.resource.data, projectId);
-        allow delete: if false;
+        allow delete: if isOwner(sessionId) && docId == 'current';
       }
 
       // Step 9 owner fix proposal decisions (owner-private)
@@ -1144,13 +1249,13 @@ service cloud.firestore {
                        resource.data.fileId == fileId;
     }
 
-    // Step 4 owner-confirmed immutable plan versions (owner-private, write-once)
+    // Step 4 owner-confirmed immutable plan versions (owner-private, write-once; owner-deletable for Delete-my-data)
     match /sessions/{sessionId}/projects/{projectId}/versions/{versionId} {
       allow read: if isOwner(sessionId);
       allow create: if isOwner(sessionId) &&
                        isValidPlanVersion(request.resource.data, versionId);
       allow update: if false;
-      allow delete: if false;
+      allow delete: if isOwner(sessionId);
     }
 
     // Step 6 owner plan findings per version (owner-private)
@@ -1179,6 +1284,21 @@ service cloud.firestore {
                        isValidDailyCounter(request.resource.data, sessionId, dateKey);
       allow delete: if isOwner(sessionId) &&
                        resource.data.sessionId == sessionId;
+    }
+
+    // Step 11 read-only share packets (public get only when active == true; owner-only list/create/update/delete)
+    match /shares/{shareToken} {
+      allow get: if resource.data.active == true ||
+                    (isAuthenticated() && resource.data.sessionId == request.auth.uid);
+      allow list: if isAuthenticated() && resource.data.sessionId == request.auth.uid;
+      allow create: if isAuthenticated() &&
+                       request.resource.data.sessionId == request.auth.uid &&
+                       isValidSharePacket(request.resource.data, shareToken);
+      allow update: if isAuthenticated() &&
+                       resource.data.sessionId == request.auth.uid &&
+                       areImmutableFieldsUnchanged(['token', 'projectId', 'sessionId', 'createdAt']) &&
+                       isValidSharePacket(request.resource.data, shareToken);
+      allow delete: if isAuthenticated() && resource.data.sessionId == request.auth.uid;
     }
   }
 }

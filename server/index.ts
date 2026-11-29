@@ -7,10 +7,12 @@ import {
   type Finding,
   type FixProposal,
   type Lang,
+  type SharePacket,
   type SitePhotoRecord
 } from '../contract/types';
 import { phraseFindingsWithGemini } from './findingWriter';
 import { phraseProposalsWithGemini } from './fixPhraser';
+import { InMemoryLocalShareStore } from './localShares';
 import {
   analyzeSitePhotosWithGemini,
   fetchAirQualityOpenMeteo,
@@ -106,6 +108,7 @@ export function loadFirebasePublicConfig(rootDir = ROOT_DIR): FirebasePublicConf
 export function createApiRouter(rootDir = ROOT_DIR) {
   const router = express.Router();
   router.use(express.json({ limit: '10mb' }));
+  const localShareStore = new InMemoryLocalShareStore();
 
   router.get('/health', (_req, res) => {
     const isProd = process.argv.includes('--production') || process.env.NODE_ENV === 'production';
@@ -236,6 +239,55 @@ export function createApiRouter(rootDir = ROOT_DIR) {
     const language: Lang = body.language === 'hi' || body.language === 'bn' ? body.language : 'en';
     const out = await phraseProposalsWithGemini(proposals, language);
     res.json(out);
+  });
+
+  // Ephemeral local-only share endpoints (inactive when Cloud Firestore is configured)
+  router.post('/local-shares', (req, res) => {
+    if (loadFirebasePublicConfig(rootDir) !== null) {
+      res.status(404).json({ ok: false, message: 'Use Cloud Firestore sharing on deployed server.' });
+      return;
+    }
+    const packet = req.body as SharePacket;
+    if (!packet?.token || !packet?.snapshot) {
+      res.status(400).json({ ok: false, message: 'Invalid share packet payload.' });
+      return;
+    }
+    res.json({ ok: true, packet: localShareStore.upsert(packet) });
+  });
+
+  router.post('/local-shares/:token/active', (req, res) => {
+    if (loadFirebasePublicConfig(rootDir) !== null) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const updated = localShareStore.setActive(req.params.token, Boolean(req.body?.active));
+    if (!updated) {
+      res.status(404).json({ ok: false, message: 'Share link not found.' });
+      return;
+    }
+    res.json({ ok: true, packet: updated });
+  });
+
+  router.get('/local-shares/:token', (req, res) => {
+    if (loadFirebasePublicConfig(rootDir) !== null) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const found = localShareStore.getActive(req.params.token);
+    if (!found) {
+      res.status(404).json({ ok: false, status: 'revoked_or_missing' });
+      return;
+    }
+    res.json({ ok: true, packet: found });
+  });
+
+  router.delete('/local-shares/session/:sessionId', (req, res) => {
+    if (loadFirebasePublicConfig(rootDir) !== null) {
+      res.status(404).json({ ok: false });
+      return;
+    }
+    const deletedCount = localShareStore.deleteBySession(req.params.sessionId);
+    res.json({ ok: true, deletedCount, remainingCount: localShareStore.countAll() });
   });
 
   return router;
