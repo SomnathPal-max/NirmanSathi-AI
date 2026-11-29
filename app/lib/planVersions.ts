@@ -146,6 +146,7 @@ export function buildConfirmedPlanVersion(params: {
   parentVersionId: string | null;
   existingVersionCount: number;
   reason: string;
+  source?: 'owner_confirmation' | 'accepted_fix' | 'undo_revert';
 }): PlanVersion {
   const validation = validatePlanData(params.planData);
   if (!validation.ok) {
@@ -158,7 +159,7 @@ export function buildConfirmedPlanVersion(params: {
     versionId,
     versionNumber,
     parentVersionId: params.parentVersionId,
-    source: 'owner_confirmation',
+    source: params.source || 'owner_confirmation',
     confirmedByOwner: true,
     reason: params.reason.trim().slice(0, 500) || 'Owner confirmed plan measurements',
     planData: params.planData,
@@ -188,13 +189,15 @@ export async function saveConfirmedPlanVersion(
     parentVersionId: string | null;
     existingVersionCount: number;
     reason?: string;
+    source?: 'owner_confirmation' | 'accepted_fix' | 'undo_revert';
   }
 ): Promise<PlanVersion> {
   const version = buildConfirmedPlanVersion({
     planData: params.planData,
     parentVersionId: params.parentVersionId,
     existingVersionCount: params.existingVersionCount,
-    reason: params.reason || 'Owner confirmed extracted plan measurements'
+    reason: params.reason || 'Owner confirmed extracted plan measurements',
+    source: params.source
   });
 
   const versionRef = doc(db, 'sessions', sessionId, 'projects', projectId, 'versions', version.versionId);

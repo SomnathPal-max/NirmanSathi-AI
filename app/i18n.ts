@@ -187,6 +187,25 @@ export interface Copy {
   voiceNotesHeading: string;
   voiceFallbackPrefix: string;
   voiceCapReachedMsg: string;
+  // Step 9: Fixes, immutable versions, undo & compare
+  fixesHeading: string;
+  fixesIntro: string;
+  fixesLockedBanner: string;
+  polishProposalsBtn: string;
+  polishingProposalsBtn: string;
+  acceptFixBtn: string;
+  rejectFixBtn: string;
+  fixRejectedBadge: string;
+  talkToEngineerBadge: string;
+  noProposalsClearMsg: string;
+  allChecksReranMsg: string;
+  regressionAlertPrefix: string;
+  undoLastFixBtn: string;
+  compareVersionsHeading: string;
+  compareBaseLabel: string;
+  compareTargetLabel: string;
+  compareNoDiffMsg: string;
+  originalKeptNote: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -387,7 +406,26 @@ export const COPY: Record<Lang, Copy> = {
     voiceSaveNoteBtn: 'Save latest reply as note',
     voiceNotesHeading: 'Voice walk notes saved',
     voiceFallbackPrefix: 'Switched to typed form at step',
-    voiceCapReachedMsg: "Today's free voice walk limit (3 per day) is reached — switched to the typed form at this exact step."
+    voiceCapReachedMsg: "Today's free voice walk limit (3 per day) is reached — switched to the typed form at this exact step.",
+    fixesHeading: 'Suggested Fixes & Immutable Plan Versions',
+    fixesIntro:
+      'Accepting a single non-structural fix creates a brand-new saved version, preserves the original v1 forever, and re-runs all six checks automatically.',
+    fixesLockedBanner: 'Confirm your measurements above before fix proposals can be prepared.',
+    polishProposalsBtn: 'Polish reasons (free AI)',
+    polishingProposalsBtn: 'Polishing reasons...',
+    acceptFixBtn: 'Accept fix & save version',
+    rejectFixBtn: 'Reject',
+    fixRejectedBadge: 'Rejected — plan data unchanged',
+    talkToEngineerBadge: 'Talk to your engineer',
+    noProposalsClearMsg: 'No automatic window or stair adjustments needed on this version.',
+    allChecksReranMsg: 'All six deterministic checks re-ran automatically on the new version',
+    regressionAlertPrefix: 'New check notice introduced:',
+    undoLastFixBtn: 'Undo last fix',
+    compareVersionsHeading: 'Saved Version History & Side-by-Side Comparison',
+    compareBaseLabel: 'Compare from older version',
+    compareTargetLabel: 'Compare with version',
+    compareNoDiffMsg: 'No measurement differences between these two versions.',
+    originalKeptNote: 'v1 original stays untouched permanently.'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -585,7 +623,26 @@ export const COPY: Record<Lang, Copy> = {
     voiceSaveNoteBtn: 'अंतिम जवाब नोट में सहेजें',
     voiceNotesHeading: 'सहेजे गए वॉइस वॉक नोट्स',
     voiceFallbackPrefix: 'इस चरण पर टाइप फ़ॉर्म खोला गया:',
-    voiceCapReachedMsg: 'आज की मुफ़्त वॉइस वॉक सीमा (प्रतिदिन 3) पूरी हो गई — यहीं इसी चरण पर टाइप फ़ॉर्म खोला गया है।'
+    voiceCapReachedMsg: 'आज की मुफ़्त वॉइस वॉक सीमा (प्रतिदिन 3) पूरी हो गई — यहीं इसी चरण पर टाइप फ़ॉर्म खोला गया है।',
+    fixesHeading: 'सुझाए गए सुधार और अपरिवर्तनीय संस्करण',
+    fixesIntro:
+      'एक ग़ैर-संरचनात्मक सुधार स्वीकार करने पर नया संस्करण बनता है, मूल v1 हमेशा ज्यों का त्यों रहता है, और सभी छह जाँचें फिर से चलती हैं।',
+    fixesLockedBanner: 'सुधार सुझाव देखने से पहले ऊपर माप की पुष्टि करें।',
+    polishProposalsBtn: 'कारण आसान भाषा में लिखें (मुफ़्त AI)',
+    polishingProposalsBtn: 'कारण लिखे जा रहे हैं...',
+    acceptFixBtn: 'सुधार मानें और नया संस्करण सहेजें',
+    rejectFixBtn: 'अस्वीकार करें',
+    fixRejectedBadge: 'अस्वीकार किया गया — माप नहीं बदले',
+    talkToEngineerBadge: 'इंजीनियर से बात करें',
+    noProposalsClearMsg: 'इस संस्करण में किसी खिड़की या सीढ़ी के स्वतः सुधार की ज़रूरत नहीं है।',
+    allChecksReranMsg: 'नए संस्करण पर सभी छह ठोस जाँचें अपने आप फिर चलीं',
+    regressionAlertPrefix: 'नया जाँच संकेत मिला:',
+    undoLastFixBtn: 'अंतिम सुधार वापस लें (Undo)',
+    compareVersionsHeading: 'संस्करण इतिहास और आमने-सामने तुलना',
+    compareBaseLabel: 'पुराने संस्करण से तुलना करें',
+    compareTargetLabel: 'नए संस्करण से तुलना करें',
+    compareNoDiffMsg: 'इन दोनों संस्करणों के माप में कोई अंतर नहीं है।',
+    originalKeptNote: 'मूल v1 बिना बदले इतिहास में हमेशा बना रहता है।'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -783,6 +840,25 @@ export const COPY: Record<Lang, Copy> = {
     voiceSaveNoteBtn: 'শেষ উত্তর নোটে রাখুন',
     voiceNotesHeading: 'সংরক্ষিত ভয়েস ওয়াক নোট',
     voiceFallbackPrefix: 'এই ধাপে টাইপ ফর্ম খোলা হয়েছে:',
-    voiceCapReachedMsg: 'আজকের বিনামূল্যের ভয়েস ওয়াক সীমা (দিনে ৩টি) শেষ হয়েছে — ঠিক এই ধাপে টাইপ ফর্ম খোলা হলো।'
+    voiceCapReachedMsg: 'আজকের বিনামূল্যের ভয়েস ওয়াক সীমা (দিনে ৩টি) শেষ হয়েছে — ঠিক এই ধাপে টাইপ ফর্ম খোলা হলো।',
+    fixesHeading: 'প্রস্তাবিত সমাধান ও অপরিবর্তনীয় সংস্করণ',
+    fixesIntro:
+      'প্রতিটি সাধারণ সমাধান গ্রহণ করলে একটি নতুন সংস্করণ তৈরি হয়, মূল v1 চিরকাল অপরিবর্তিত থাকে এবং সব ছয়টি যাচাই আবার চলে।',
+    fixesLockedBanner: 'সমাধানের প্রস্তাব দেখতে হলে আগে ওপরের মাপ নিশ্চিত করুন।',
+    polishProposalsBtn: 'কারণ সহজ ভাষায় লিখুন (বিনামূল্যের AI)',
+    polishingProposalsBtn: 'সহজ ভাষায় লেখা হচ্ছে...',
+    acceptFixBtn: 'সমাধান মানুন ও নতুন সংস্করণ রাখুন',
+    rejectFixBtn: 'বাতিল করুন',
+    fixRejectedBadge: 'বাতিল করা হয়েছে — মাপ অপরিবর্তিত',
+    talkToEngineerBadge: 'ইঞ্জিনিয়ারের সাথে কথা বলুন',
+    noProposalsClearMsg: 'এই সংস্করণে জানালা বা সিঁড়ির কোনো স্বয়ংক্রিয় পরিবর্তনের দরকার নেই।',
+    allChecksReranMsg: 'নতুন সংস্করণে সব ছয়টি যাচাই স্বয়ংক্রিয়ভাবে আবার চলেছে',
+    regressionAlertPrefix: 'নতুন যাচাই সতর্কতা দেখা দিয়েছে:',
+    undoLastFixBtn: 'শেষ পরিবর্তন ফেরত নিন (Undo)',
+    compareVersionsHeading: 'সংরক্ষিত সংস্করণ তালিকা ও পাশাপাশি তুলনা',
+    compareBaseLabel: 'আগের সংস্করণ থেকে তুলনা',
+    compareTargetLabel: 'নতুন সংস্করণ',
+    compareNoDiffMsg: 'এই দুটি সংস্করণের মাপে কোনো পার্থক্য নেই।',
+    originalKeptNote: 'মূল v1 ইতিহাসে চিরকাল অপরিবর্তিত থাকে।'
   }
 };

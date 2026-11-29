@@ -5,10 +5,12 @@ import { fileURLToPath } from 'node:url';
 import {
   DEFAULT_PROJECT_LIMITS,
   type Finding,
+  type FixProposal,
   type Lang,
   type SitePhotoRecord
 } from '../contract/types';
 import { phraseFindingsWithGemini } from './findingWriter';
+import { phraseProposalsWithGemini } from './fixPhraser';
 import {
   analyzeSitePhotosWithGemini,
   fetchAirQualityOpenMeteo,
@@ -225,6 +227,14 @@ export function createApiRouter(rootDir = ROOT_DIR) {
       res.status(out.statusCode).json(out);
       return;
     }
+    res.json(out);
+  });
+
+  router.post('/phrase-proposals', async (req, res) => {
+    const body = (req.body || {}) as { proposals?: FixProposal[]; language?: Lang };
+    const proposals = Array.isArray(body.proposals) ? body.proposals : [];
+    const language: Lang = body.language === 'hi' || body.language === 'bn' ? body.language : 'en';
+    const out = await phraseProposalsWithGemini(proposals, language);
     res.json(out);
   });
 

@@ -354,7 +354,7 @@ function checkLightAndAir(
     const ratioPct = r2((totalWinSqM / roomArea) * 100);
     const minReqPct = r2(primaryRule.minRatio * 100);
 
-    if (totalWinSqM / roomArea < primaryRule.minRatio) {
+    if (totalWinSqM / roomArea + 1e-9 < primaryRule.minRatio) {
       findings.push(
         makeFinding({
           id: `c2_${room.roomId}`,

@@ -4,6 +4,7 @@ import {
   type AirQualityHint,
   type DailyUsageCounter,
   type Finding,
+  type FixProposal,
   type Lang,
   type PlanData,
   type PlanFileRecord,
@@ -14,12 +15,20 @@ import {
   type SitePhotoSlot,
   type SiteStudy
 } from '../contract/types';
-import { buildSiteHintsList, formatFindingsWithTemplate, runDeterministicRuleChecks } from '../rule-engine';
+import {
+  applyFixProposalToPlanData,
+  buildSiteHintsList,
+  detectPlanRegressions,
+  formatFindingsWithTemplate,
+  runDeterministicRuleChecks
+} from '../rule-engine';
 import { loadKnowledgeSetInBrowser } from '../rule-engine/knowledgeBrowser';
+import { FixesPanel } from './components/FixesPanel';
 import { PlanConfirmPanel } from './components/PlanConfirmPanel';
 import { RuleCheckPanel } from './components/RuleCheckPanel';
 import { SiteStudyPanel } from './components/SiteStudyPanel';
 import { COPY } from './i18n';
+import { listFixDecisions, saveFixDecision } from './lib/fixVersionsStore';
 import { requestFriendlyFindings } from './lib/findingsClient';
 import { listFindingsForVersion, saveFindingsForVersion } from './lib/findingsStore';
 import { shrinkImageFile } from './lib/imageShrink';
@@ -158,6 +167,13 @@ export default function App() {
   const [siteStudyBusySave, setSiteStudyBusySave] = useState(false);
   const [siteStudySaveStatus, setSiteStudySaveStatus] = useState<string | null>(null);
 
+  // Step 9 fix proposals, decisions & regression state
+  const [rejectedProposalIds, setRejectedProposalIds] = useState<string[]>([]);
+  const [acceptedProposalIds, setAcceptedProposalIds] = useState<string[]>([]);
+  const [fixBusy, setFixBusy] = useState(false);
+  const [lastRerunBanner, setLastRerunBanner] = useState<string | null>(null);
+  const [fixRegressions, setFixRegressions] = useState<Finding[]>([]);
+
   const sessionUid = firebase?.sessionUser?.uid || null;
   const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
 
@@ -177,15 +193,24 @@ export default function App() {
         setSitePhotos([]);
         setSiteStudy(createEmptySiteStudy(projId || 'local_preview'));
         setSiteStudySaveStatus(null);
+        setRejectedProposalIds([]);
+        setAcceptedProposalIds([]);
+        setLastRerunBanner(null);
+        setFixRegressions([]);
         return;
       }
       try {
-        const [files, vers, loadedStudy, loadedPhotos] = await Promise.all([
+        const [files, vers, loadedStudy, loadedPhotos, decisions] = await Promise.all([
           listPlanFiles(bundle.db, bundle.sessionUser.uid, projId),
           listPlanVersions(bundle.db, bundle.sessionUser.uid, projId),
           loadSiteStudy(bundle.db, bundle.sessionUser.uid, projId),
-          listSitePhotos(bundle.db, bundle.sessionUser.uid, projId)
+          listSitePhotos(bundle.db, bundle.sessionUser.uid, projId),
+          listFixDecisions(bundle.db, bundle.sessionUser.uid, projId)
         ]);
+        setRejectedProposalIds(decisions.filter((d) => d.status === 'rejected').map((d) => d.proposalId));
+        setAcceptedProposalIds(decisions.filter((d) => d.status === 'accepted').map((d) => d.proposalId));
+        setLastRerunBanner(null);
+        setFixRegressions([]);
         setSitePhotos(loadedPhotos);
         const mergedStudy = loadedStudy || createEmptySiteStudy(projId);
         setSiteStudy({
@@ -829,6 +854,134 @@ export default function App() {
     setCounter((prev) => ({ ...prev, voiceWalksUsed: prev.voiceWalksUsed + 1 }));
   };
 
+  const applyNewVersionAndRerunChecks = async (params: {
+    nextPlanData: PlanData;
+    reason: string;
+    source: 'accepted_fix' | 'undo_revert';
+    previousVer: PlanVersion;
+  }) => {
+    const areaStr = activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city;
+    const knowledge = loadKnowledgeSetInBrowser(areaStr);
+    const checkOpts = {
+      locationLabel: siteStudy?.location?.placeName || areaStr,
+      lat: siteStudy?.location?.lat,
+      lng: siteStudy?.location?.lng
+    };
+    const prevSummary = runDeterministicRuleChecks(params.previousVer, knowledge, checkOpts);
+
+    let savedVer: PlanVersion;
+    if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+      savedVer = await saveConfirmedPlanVersion(
+        firebase.db,
+        sessionUid,
+        activeProject.projectId,
+        {
+          planData: params.nextPlanData,
+          parentVersionId: params.previousVer.versionId,
+          existingVersionCount: versions.length,
+          reason: params.reason,
+          source: params.source
+        }
+      );
+      const nextSummary = runDeterministicRuleChecks(savedVer, knowledge, checkOpts);
+      const templated = formatFindingsWithTemplate(nextSummary.findings, lang);
+      const storedFindings = await saveFindingsForVersion(
+        firebase.db,
+        sessionUid,
+        activeProject.projectId,
+        savedVer.versionId,
+        templated
+      );
+      setPersistedFindings(storedFindings);
+      setFixRegressions(
+        params.source === 'undo_revert' ? [] : detectPlanRegressions(prevSummary, nextSummary)
+      );
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.projectId === activeProject.projectId
+            ? { ...p, currentVersionId: savedVer.versionId, updatedAt: savedVer.createdAt }
+            : p
+        )
+      );
+    } else {
+      savedVer = buildConfirmedPlanVersion({
+        planData: params.nextPlanData,
+        parentVersionId: params.previousVer.versionId,
+        existingVersionCount: versions.length,
+        reason: params.reason,
+        source: params.source
+      });
+      const nextSummary = runDeterministicRuleChecks(savedVer, knowledge, checkOpts);
+      setPersistedFindings(formatFindingsWithTemplate(nextSummary.findings, lang));
+      setFixRegressions(
+        params.source === 'undo_revert' ? [] : detectPlanRegressions(prevSummary, nextSummary)
+      );
+    }
+
+    setVersions((prev) => [savedVer, ...prev]);
+    setDraftPlan(params.nextPlanData);
+    setDraftConfirmed(true);
+    setFindingsNoticeKind('template');
+    setFindingsAiUsed(false);
+    setLastRerunBanner(`v${savedVer.versionNumber}: ${params.reason}`);
+  };
+
+  const handleAcceptProposal = async (proposal: FixProposal) => {
+    const currentVer = versions[0];
+    if (!currentVer || proposal.structuralAskEngineer || !proposal.change) return;
+    setFixBusy(true);
+    try {
+      const nextPlanData = applyFixProposalToPlanData(currentVer.planData, proposal);
+      await applyNewVersionAndRerunChecks({
+        nextPlanData,
+        reason: proposal.title,
+        source: 'accepted_fix',
+        previousVer: currentVer
+      });
+      setAcceptedProposalIds((prev) =>
+        prev.includes(proposal.proposalId) ? prev : [...prev, proposal.proposalId]
+      );
+      if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+        await saveFixDecision(firebase.db, sessionUid, activeProject.projectId, {
+          ...proposal,
+          status: 'accepted'
+        });
+      }
+    } finally {
+      setFixBusy(false);
+    }
+  };
+
+  const handleRejectProposal = async (proposal: FixProposal) => {
+    setRejectedProposalIds((prev) =>
+      prev.includes(proposal.proposalId) ? prev : [...prev, proposal.proposalId]
+    );
+    if (firebase?.configured && firebase.db && sessionUid && activeProject) {
+      await saveFixDecision(firebase.db, sessionUid, activeProject.projectId, {
+        ...proposal,
+        status: 'rejected'
+      });
+    }
+  };
+
+  const handleUndoLastVersion = async () => {
+    const currentVer = versions[0];
+    if (!currentVer || versions.length < 2) return;
+    const parentVer =
+      versions.find((v) => v.versionId === currentVer.parentVersionId) || versions[1];
+    setFixBusy(true);
+    try {
+      await applyNewVersionAndRerunChecks({
+        nextPlanData: JSON.parse(JSON.stringify(parentVer.planData)),
+        reason: `Undo v${currentVer.versionNumber} -> restored v${parentVer.versionNumber} measurements`,
+        source: 'undo_revert',
+        previousVer: currentVer
+      });
+    } finally {
+      setFixBusy(false);
+    }
+  };
+
   const projectLimitReached = !canCreateProject(projects.length, limits);
 
   return (
@@ -1318,6 +1471,25 @@ export default function App() {
           onRecordAirLookup={handleRecordAirLookup}
           onConsumeVoiceWalk={handleConsumeVoiceWalk}
           onSaveStudy={handleSaveSiteStudy}
+        />
+
+        <FixesPanel
+          t={t}
+          lang={lang}
+          versions={versions}
+          areaQuery={
+            activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
+          }
+          siteLat={siteStudy?.location?.lat}
+          siteLng={siteStudy?.location?.lng}
+          rejectedProposalIds={rejectedProposalIds}
+          acceptedProposalIds={acceptedProposalIds}
+          lastRerunBanner={lastRerunBanner}
+          regressions={fixRegressions}
+          busyFix={fixBusy}
+          onAcceptProposal={handleAcceptProposal}
+          onRejectProposal={handleRejectProposal}
+          onUndoLastVersion={handleUndoLastVersion}
         />
         </>
       )}

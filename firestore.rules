@@ -126,6 +126,18 @@ service cloud.firestore {
     //   - siteHints: list (required, size <= 50)
     //   - updatedAt: timestamp | ISO-8601 string (<= 64 chars) (required)
     //
+    // Collection: sessions/{sessionId}/projects/{projectId}/proposals
+    // Document ID: {proposalId}
+    // Fields:
+    //   - proposalId: string (required, 1..128 chars, must equal proposalId, immutable)
+    //   - versionId: string (required, 1..120 chars)
+    //   - findingId: string (required, 1..120 chars)
+    //   - structuralAskEngineer: bool (required)
+    //   - title: string (required, 1..300 chars)
+    //   - reason: string (required, 1..1200 chars)
+    //   - change: map (targetType in ['window', 'door', 'stair', 'room', 'setback'], targetId 1..128 chars, field 1..64 chars, oldValue number | string | null, newValue number | string, unit in ['m', 'sq m', 'text']) | null (required)
+    //   - status: string (required, in ['proposed', 'accepted', 'rejected'])
+    //
     // Collection: sessions/{sessionId}/dailyCounters
     // Document ID: {dateKey} (e.g., '2026-11-29', <= 16 chars)
     // Fields:
@@ -932,6 +944,95 @@ service cloud.firestore {
              isValidTimestampOrIsoString(data.updatedAt);
     }
 
+    function isValidFixTargetChange(change) {
+      return change == null ||
+             (change is map &&
+              change.keys().hasOnly([
+                'targetType',
+                'targetId',
+                'field',
+                'oldValue',
+                'newValue',
+                'unit'
+              ]) &&
+              change.keys().hasAll([
+                'targetType',
+                'targetId',
+                'field',
+                'oldValue',
+                'newValue',
+                'unit'
+              ]) &&
+              change.targetType is string &&
+              change.targetType.size() <= 32 &&
+              change.targetType in ['window', 'door', 'stair', 'room', 'setback'] &&
+              change.targetId is string &&
+              change.targetId.size() >= 1 &&
+              change.targetId.size() <= 128 &&
+              change.field is string &&
+              change.field.size() >= 1 &&
+              change.field.size() <= 64 &&
+              (change.oldValue == null ||
+               (change.oldValue is number &&
+                change.oldValue >= 0 &&
+                change.oldValue <= 1000000) ||
+               (change.oldValue is string &&
+                change.oldValue.size() <= 200)) &&
+              ((change.newValue is number &&
+                change.newValue >= 0 &&
+                change.newValue <= 1000000) ||
+               (change.newValue is string &&
+                change.newValue.size() >= 1 &&
+                change.newValue.size() <= 200)) &&
+              change.unit is string &&
+              change.unit.size() <= 16 &&
+              change.unit in ['m', 'sq m', 'text']);
+    }
+
+    function isValidFixProposal(data, proposalId) {
+      return hasOnlyAllowedFields([
+               'proposalId',
+               'versionId',
+               'findingId',
+               'structuralAskEngineer',
+               'title',
+               'reason',
+               'change',
+               'status'
+             ]) &&
+             hasRequiredFields([
+               'proposalId',
+               'versionId',
+               'findingId',
+               'structuralAskEngineer',
+               'title',
+               'reason',
+               'change',
+               'status'
+             ]) &&
+             data.proposalId is string &&
+             data.proposalId.size() >= 1 &&
+             data.proposalId.size() <= 128 &&
+             data.proposalId == proposalId &&
+             data.versionId is string &&
+             data.versionId.size() >= 1 &&
+             data.versionId.size() <= 120 &&
+             data.findingId is string &&
+             data.findingId.size() >= 1 &&
+             data.findingId.size() <= 120 &&
+             data.structuralAskEngineer is bool &&
+             data.title is string &&
+             data.title.size() >= 1 &&
+             data.title.size() <= 300 &&
+             data.reason is string &&
+             data.reason.size() >= 1 &&
+             data.reason.size() <= 1200 &&
+             isValidFixTargetChange(data.change) &&
+             data.status is string &&
+             data.status.size() <= 32 &&
+             data.status in ['proposed', 'accepted', 'rejected'];
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -1012,6 +1113,19 @@ service cloud.firestore {
                          areImmutableFieldsUnchanged(['projectId']) &&
                          isValidSiteStudy(request.resource.data, projectId);
         allow delete: if false;
+      }
+
+      // Step 9 owner fix proposal decisions (owner-private)
+      match /proposals/{proposalId} {
+        allow read: if isOwner(sessionId);
+        allow create: if isOwner(sessionId) &&
+                         isValidFixProposal(request.resource.data, proposalId);
+        allow update: if isOwner(sessionId) &&
+                         resource.data.proposalId == proposalId &&
+                         areImmutableFieldsUnchanged(['proposalId']) &&
+                         isValidFixProposal(request.resource.data, proposalId);
+        allow delete: if isOwner(sessionId) &&
+                         resource.data.proposalId == proposalId;
       }
     }
 

@@ -167,7 +167,7 @@ describe('Step 7: Site study (photos, answers, SunCalc, Open-Meteo, finding hint
 
   it('updates West-window sun finding and adds guaranteed Must-Check findings while passing validateFinding', () => {
     const ver = makeConfirmedVersion();
-    const knowledge = loadKnowledgeSetFromDisk(path.resolve(__dirname, '..', 'knowledge'), 'Kolkata');
+    const knowledge = loadKnowledgeSetFromDisk('Kolkata', path.resolve(__dirname, '..', 'knowledge'));
     const summary = runDeterministicRuleChecks(ver, knowledge, { locationLabel: 'Kolkata' });
     const study = makeRichSiteStudy();
 
