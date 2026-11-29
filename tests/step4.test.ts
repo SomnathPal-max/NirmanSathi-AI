@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  buildPlanReaderFallbackChain,
   buildPlanReadingPrompt,
   getPlanReadJob,
   normalizeRawPlanData,
@@ -95,6 +96,12 @@ describe('Step 4 Plan Reader, Validation, Priority Review, and Immutable Version
     expect(resolvePlanReaderModel('gemini-4-hydrogen')).toBe('gemini-4-hydrogen');
     expect(resolvePlanReaderModel('gemini-3.8-flash')).toBe('gemini-3.8-flash');
     expect(resolvePlanReaderModel('gemini-2.5-pro')).toBe('gemini-3.8-flash');
+    expect(buildPlanReaderFallbackChain('gemini-3.8-flash')).toEqual([
+      'gemini-3.8-flash',
+      'gemini-4-hydrogen',
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite'
+    ]);
 
     const prompt = buildPlanReadingPrompt({
       pages: [],

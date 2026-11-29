@@ -9,11 +9,17 @@ import {
 } from '../contract/types';
 import { validatePlanData } from '../contract/validators';
 
-export type PlanReaderModel = 'gemini-3.8-flash' | 'gemini-4-hydrogen';
+export type PlanReaderModel =
+  | 'gemini-3.8-flash'
+  | 'gemini-4-hydrogen'
+  | 'gemini-3.5-flash-lite'
+  | 'gemini-3.1-flash-lite';
 
 export const ALLOWED_PLAN_READER_MODELS: readonly PlanReaderModel[] = [
   'gemini-3.8-flash',
-  'gemini-4-hydrogen'
+  'gemini-4-hydrogen',
+  'gemini-3.5-flash-lite',
+  'gemini-3.1-flash-lite'
 ] as const;
 
 export const DEFAULT_PLAN_READER_MODEL: PlanReaderModel = 'gemini-3.8-flash';
@@ -497,8 +503,48 @@ function extractBase64Payload(dataUrl: string): { mimeType: string; base64Data: 
 /** Validates model choice against approved free-tier models only. */
 export function resolvePlanReaderModel(requested?: string): PlanReaderModel {
   if (requested === 'gemini-4-hydrogen') return 'gemini-4-hydrogen';
+  if (requested === 'gemini-3.5-flash-lite') return 'gemini-3.5-flash-lite';
+  if (requested === 'gemini-3.1-flash-lite') return 'gemini-3.1-flash-lite';
   if (requested === 'gemini-3.8-flash') return 'gemini-3.8-flash';
   return DEFAULT_PLAN_READER_MODEL;
+}
+
+/** Ordered list of free-tier fallback models when a primary model is rate-limited or in high demand. */
+export function buildPlanReaderFallbackChain(primary: PlanReaderModel): PlanReaderModel[] {
+  const order: PlanReaderModel[] = [
+    primary,
+    'gemini-3.8-flash',
+    'gemini-4-hydrogen',
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite'
+  ];
+  return Array.from(new Set(order));
+}
+
+function isRetryableQuotaOrDemandError(status: number, msgLower: string): boolean {
+  return (
+    status === 429 ||
+    status === 503 ||
+    status === 504 ||
+    status === 404 ||
+    msgLower.includes('429') ||
+    msgLower.includes('503') ||
+    msgLower.includes('rate limit') ||
+    msgLower.includes('resource_exhausted') ||
+    msgLower.includes('high demand') ||
+    msgLower.includes('unavailable') ||
+    msgLower.includes('not found')
+  );
+}
+
+function isDailyQuotaMessage(msgLower: string): boolean {
+  return (
+    msgLower.includes('daily') ||
+    msgLower.includes('per day') ||
+    msgLower.includes('requests per day') ||
+    msgLower.includes('limit: 0') ||
+    msgLower.includes('limit: 20')
+  );
 }
 
 /** Calls Gemini Interactions API with structured output and validates PlanData strictly. */
@@ -558,115 +604,124 @@ export async function readPlanWithGemini(
     });
   }
 
-  const modelUsed = resolvePlanReaderModel(req.model);
+  const primaryModel = resolvePlanReaderModel(req.model);
+  const candidateModels = buildPlanReaderFallbackChain(primaryModel);
   const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
   const promptText = buildPlanReadingPrompt(req);
-  const t0 = Date.now();
-  console.log(`[planReader] starting model=${modelUsed} pages=${imageInputs.length}`);
+  const failures: Array<{ model: PlanReaderModel; status: number; rawMsg: string; isDaily: boolean }> = [];
 
-  try {
-    const interaction = await client.interactions.create(
-      {
+  for (const modelUsed of candidateModels) {
+    const t0 = Date.now();
+    console.log(`[planReader] starting model=${modelUsed} pages=${imageInputs.length}`);
+
+    try {
+      const interactionPayload: Record<string, any> = {
         model: modelUsed,
         store: false,
         input: [{ type: 'text', text: promptText }, ...imageInputs],
-        generation_config: {
-          thinking_level: 'low'
-        },
         response_format: {
           type: 'text',
           mime_type: 'application/json',
           schema: PLAN_DATA_JSON_SCHEMA
         }
-      },
-      {
-        timeout_ms: 120_000,
-        retries: { strategy: 'none' }
+      };
+      if (modelUsed === 'gemini-3.8-flash' || modelUsed === 'gemini-4-hydrogen') {
+        interactionPayload.generation_config = { thinking_level: 'low' };
       }
-    );
 
-    const rawText = (interaction.output_text || '').trim();
-    console.log(`[planReader] finished model=${modelUsed} ms=${Date.now() - t0} len=${rawText.length}`);
-    if (!rawText) {
-      return {
-        ok: false,
-        statusCode: 422,
-        errorCode: 'UNREADABLE_PLAN',
-        message: 'We could not read this page clearly',
-        details: ['Empty structured response from Gemini.']
-      };
-    }
+      const interaction = await client.interactions.create(
+        interactionPayload as any,
+        {
+          timeout_ms: 90_000,
+          retries: { strategy: 'none' }
+        }
+      );
 
-    let rawJson: any;
-    try {
-      rawJson = JSON.parse(rawText);
-    } catch {
-      return {
-        ok: false,
-        statusCode: 422,
-        errorCode: 'UNREADABLE_PLAN',
-        message: 'We could not read this page clearly',
-        details: ['Gemini returned malformed JSON.']
-      };
-    }
-
-    const normalized = normalizeRawPlanData(rawJson, req);
-    const validation = validatePlanData(normalized);
-    if (!validation.ok) {
-      return {
-        ok: false,
-        statusCode: 422,
-        errorCode: 'UNREADABLE_PLAN',
-        message: 'We could not read this page clearly',
-        details: validation.errors
-      };
-    }
-
-    return {
-      ok: true,
-      modelUsed,
-      planData: normalized,
-      rawTextLength: rawText.length
-    };
-  } catch (err: any) {
-    const rawMsg = String(err?.message || err || '');
-    const msg = rawMsg.toLowerCase();
-    const status = Number(err?.status || err?.statusCode || 0);
-    console.error('[planReader] Gemini API failure:', status, rawMsg.slice(0, 300));
-    if (
-      status === 429 ||
-      status === 503 ||
-      status === 504 ||
-      msg.includes('429') ||
-      msg.includes('rate limit') ||
-      msg.includes('resource_exhausted') ||
-      msg.includes('high demand') ||
-      msg.includes('unavailable')
-    ) {
-      if (msg.includes('daily') || msg.includes('per day')) {
+      const rawText = (interaction.output_text || '').trim();
+      console.log(`[planReader] finished model=${modelUsed} ms=${Date.now() - t0} len=${rawText.length}`);
+      if (!rawText) {
         return {
           ok: false,
-          statusCode: 429,
-          errorCode: 'GEMINI_DAILY',
-          message:
-            "Today's free AI limit is used up. It refills around 1:00 pm India time (midnight Pacific)."
+          statusCode: 422,
+          errorCode: 'UNREADABLE_PLAN',
+          message: 'We could not read this page clearly',
+          details: ['Empty structured response from Gemini.']
         };
       }
+
+      let rawJson: any;
+      try {
+        rawJson = JSON.parse(rawText);
+      } catch {
+        return {
+          ok: false,
+          statusCode: 422,
+          errorCode: 'UNREADABLE_PLAN',
+          message: 'We could not read this page clearly',
+          details: ['Gemini returned malformed JSON.']
+        };
+      }
+
+      const normalized = normalizeRawPlanData(rawJson, req);
+      const validation = validatePlanData(normalized);
+      if (!validation.ok) {
+        return {
+          ok: false,
+          statusCode: 422,
+          errorCode: 'UNREADABLE_PLAN',
+          message: 'We could not read this page clearly',
+          details: validation.errors
+        };
+      }
+
+      return {
+        ok: true,
+        modelUsed,
+        planData: normalized,
+        rawTextLength: rawText.length
+      };
+    } catch (err: any) {
+      const rawMsg = String(err?.message || err || '');
+      const msgLower = rawMsg.toLowerCase();
+      const status = Number(err?.status || err?.statusCode || 0);
+      console.error(`[planReader] ${modelUsed} failure:`, status, rawMsg.slice(0, 260));
+
+      if (isRetryableQuotaOrDemandError(status, msgLower)) {
+        failures.push({
+          model: modelUsed,
+          status,
+          rawMsg,
+          isDaily: isDailyQuotaMessage(msgLower)
+        });
+        continue;
+      }
+
       return {
         ok: false,
-        statusCode: status === 503 ? 503 : 429,
-        errorCode: 'GEMINI_BUSY',
-        message: 'The AI helper is busy. Try again in about 2 minutes.'
+        statusCode: 502,
+        errorCode: 'GEMINI_ERROR',
+        message: 'We could not read this page clearly',
+        details: [rawMsg.slice(0, 200)]
       };
     }
+  }
+
+  const last = failures[failures.length - 1];
+  if (failures.length > 0 && failures.every((f) => f.isDaily)) {
     return {
       ok: false,
-      statusCode: 502,
-      errorCode: 'GEMINI_ERROR',
-      message: 'We could not read this page clearly',
-      details: [rawMsg.slice(0, 200)]
+      statusCode: 429,
+      errorCode: 'GEMINI_DAILY',
+      message:
+        "Today's free AI limit is used up. It refills around 1:00 pm India time (midnight Pacific)."
     };
   }
+  return {
+    ok: false,
+    statusCode: last?.status === 503 ? 503 : 429,
+    errorCode: 'GEMINI_BUSY',
+    message: 'The AI helper is busy. Try again in about 2 minutes.'
+  };
 }
 
 export interface PlanReadJob {

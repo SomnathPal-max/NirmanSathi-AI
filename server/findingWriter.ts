@@ -111,75 +111,80 @@ export async function phraseFindingsWithGemini(
     };
   }
 
-  const client = new GoogleGenAI({ apiKey: apiKey.trim() });
+  const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
+  const modelsToTry = [FINDING_WRITER_MODEL, 'gemini-3.1-flash-lite'] as const;
+  let lastErrMsg = '';
 
-  try {
-    const interaction = await client.interactions.create(
-      {
-        model: FINDING_WRITER_MODEL,
-        store: false,
-        input: buildPrompt(findings, safeLanguage),
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: PHRASED_ITEMS_SCHEMA
+  for (const modelName of modelsToTry) {
+    try {
+      const interaction = await client.interactions.create(
+        {
+          model: modelName,
+          store: false,
+          input: buildPrompt(findings, safeLanguage),
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: PHRASED_ITEMS_SCHEMA
+          }
+        },
+        {
+          timeout_ms: 45_000,
+          retries: { strategy: 'none' }
         }
-      },
-      {
-        timeout_ms: 45_000,
-        retries: { strategy: 'none' }
-      }
-    );
+      );
 
-    const rawText = (interaction.output_text || '').trim();
-    const parsed = JSON.parse(rawText);
-    const items = Array.isArray(parsed?.items) ? parsed.items : [];
-    const byId = new Map<string, any>();
-    for (const item of items) {
-      if (item && typeof item.findingId === 'string') {
-        byId.set(item.findingId, item);
+      const rawText = (interaction.output_text || '').trim();
+      const parsed = JSON.parse(rawText);
+      const items = Array.isArray(parsed?.items) ? parsed.items : [];
+      const byId = new Map<string, any>();
+      for (const item of items) {
+        if (item && typeof item.findingId === 'string') {
+          byId.set(item.findingId, item);
+        }
       }
-    }
 
-    let fallbackCount = 0;
-    const merged: Finding[] = findings.map((orig, idx) => {
-      const fb = templateFallback[idx];
-      const aiItem = byId.get(orig.findingId);
-      if (!aiItem) {
-        fallbackCount += 1;
-        return fb;
-      }
-      const candidate: Finding = {
-        ...orig,
-        plainReason: String(aiItem.plainReason || '').trim() || fb.plainReason,
-        builderQuestion: String(aiItem.builderQuestion || '').trim() || fb.builderQuestion,
-        positiveNote: String(aiItem.positiveNote || fb.positiveNote || '').trim(),
-        language: safeLanguage
+      let fallbackCount = 0;
+      const merged: Finding[] = findings.map((orig, idx) => {
+        const fb = templateFallback[idx];
+        const aiItem = byId.get(orig.findingId);
+        if (!aiItem) {
+          fallbackCount += 1;
+          return fb;
+        }
+        const candidate: Finding = {
+          ...orig,
+          plainReason: String(aiItem.plainReason || '').trim() || fb.plainReason,
+          builderQuestion: String(aiItem.builderQuestion || '').trim() || fb.builderQuestion,
+          positiveNote: String(aiItem.positiveNote || fb.positiveNote || '').trim(),
+          language: safeLanguage
+        };
+        if (!isSafeAiRewrite(orig, candidate)) {
+          fallbackCount += 1;
+          return fb;
+        }
+        return candidate;
+      });
+
+      const allFallback = fallbackCount === findings.length;
+      return {
+        ok: true,
+        usedFallback: allFallback,
+        modelUsed: allFallback ? null : modelName,
+        fallbackReason: fallbackCount > 0 ? `${fallbackCount}/${findings.length} used template check` : null,
+        findings: merged
       };
-      if (!isSafeAiRewrite(orig, candidate)) {
-        fallbackCount += 1;
-        return fb;
-      }
-      return candidate;
-    });
-
-    const allFallback = fallbackCount === findings.length;
-    return {
-      ok: true,
-      usedFallback: allFallback,
-      modelUsed: allFallback ? null : FINDING_WRITER_MODEL,
-      fallbackReason: fallbackCount > 0 ? `${fallbackCount}/${findings.length} used template check` : null,
-      findings: merged
-    };
-  } catch (err: any) {
-    const msg = String(err?.message || err || '').slice(0, 160);
-    console.warn('[findingWriter] falling back to template wording:', msg);
-    return {
-      ok: true,
-      usedFallback: true,
-      modelUsed: null,
-      fallbackReason: msg || 'AI_UNAVAILABLE',
-      findings: templateFallback
-    };
+    } catch (err: any) {
+      lastErrMsg = String(err?.message || err || '').slice(0, 160);
+      console.warn(`[findingWriter] ${modelName} fallback:`, lastErrMsg);
+    }
   }
+
+  return {
+    ok: true,
+    usedFallback: true,
+    modelUsed: null,
+    fallbackReason: lastErrMsg || 'AI_UNAVAILABLE',
+    findings: templateFallback
+  };
 }

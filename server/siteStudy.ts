@@ -152,41 +152,44 @@ export async function analyzeSitePhotosWithGemini(
   const langPrompt =
     language === 'hi' ? 'Hindi' : language === 'bn' ? 'Bengali' : 'plain English';
 
-  try {
-    const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
-    const interaction = await client.interactions.create(
-      {
-        model: 'gemini-3.5-flash-lite',
-        store: false,
-        input: [
-          {
-            type: 'text',
-            text: `Inspect these plot site-study photos carefully and output 2 to 4 concise practical hints for a homeowner in ${langPrompt}.
+  const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
+  for (const modelName of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) {
+    try {
+      const interaction = await client.interactions.create(
+        {
+          model: modelName,
+          store: false,
+          input: [
+            {
+              type: 'text',
+              text: `Inspect these plot site-study photos carefully and output 2 to 4 concise practical hints for a homeowner in ${langPrompt}.
 RULES:
 - NEVER state numeric distances or pretend to measure lengths/setbacks/heights from photos.
 - Focus only on visible shading, tall neighbouring buildings, road traffic/narrowness, standing water/dampness stains, overhead wires, or tree cover.
 - Word hints conservatively as visual observations ("From your photos and answers: ...").
 - NEVER use words: approved, safe, compliant, certified, accurate.`
-          },
-          ...imageInputs
-        ],
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: HINTS_SCHEMA
-        }
-      },
-      { timeout_ms: 30_000, retries: { strategy: 'none' } }
-    );
+            },
+            ...imageInputs
+          ],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: HINTS_SCHEMA
+          }
+        },
+        { timeout_ms: 30_000, retries: { strategy: 'none' } }
+      );
 
-    const parsed = JSON.parse((interaction.output_text || '').trim());
-    const rawHints: string[] = Array.isArray(parsed?.hints) ? parsed.hints : [];
-    const safeHints = rawHints
-      .map((h) => String(h).trim())
-      .filter((h) => h.length > 4 && !containsBannedWord(h))
-      .slice(0, 6);
-    return { ok: true, hints: safeHints, usedAi: safeHints.length > 0 };
-  } catch {
-    return { ok: true, hints: [], usedAi: false };
+      const parsed = JSON.parse((interaction.output_text || '').trim());
+      const rawHints: string[] = Array.isArray(parsed?.hints) ? parsed.hints : [];
+      const safeHints = rawHints
+        .map((h) => String(h).trim())
+        .filter((h) => h.length > 4 && !containsBannedWord(h))
+        .slice(0, 6);
+      return { ok: true, hints: safeHints, usedAi: safeHints.length > 0 };
+    } catch {
+      // try next free fallback model
+    }
   }
+  return { ok: true, hints: [], usedAi: false };
 }

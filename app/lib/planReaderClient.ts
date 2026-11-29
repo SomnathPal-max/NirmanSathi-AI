@@ -1,6 +1,9 @@
 import type { PlanData, PlanFileRecord } from '../../contract/types';
 
-export type PlanReaderModelChoice = 'gemini-3.8-flash' | 'gemini-4-hydrogen';
+export type PlanReaderModelChoice =
+  | 'gemini-3.8-flash'
+  | 'gemini-4-hydrogen'
+  | 'gemini-3.5-flash-lite';
 
 export interface ReadPlanApiSuccess {
   ok: true;
