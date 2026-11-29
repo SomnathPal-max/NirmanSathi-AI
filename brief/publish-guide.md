@@ -32,6 +32,7 @@ Use these numbered steps in order to publish the finished app on `https://nirman
    - **Start Command:** `npm start`
 3. Under **Environment → Environment Variables**, ensure these keys exist (no quotes around values):
    - `GEMINI_API_KEY` — your free Google AI Studio key (stays strictly on the server)
+   - *(Optional paid backup)* `ANTHROPIC_API_KEY` — used only as a fallback when Google Gemini fails or is unavailable (stays strictly on the server)
    - `FIREBASE_API_KEY` — Firebase Web app `apiKey`
    - `FIREBASE_AUTH_DOMAIN` — `nirmansathi-ai.firebaseapp.com`
    - `FIREBASE_PROJECT_ID` — `nirmansathi-ai`

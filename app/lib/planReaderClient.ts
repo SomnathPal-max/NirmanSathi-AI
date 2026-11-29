@@ -7,7 +7,7 @@ export type PlanReaderModelChoice =
 
 export interface ReadPlanApiSuccess {
   ok: true;
-  modelUsed: PlanReaderModelChoice;
+  modelUsed: string;
   planData: PlanData;
   rawTextLength: number;
 }

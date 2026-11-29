@@ -1,6 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import type { FixProposal, Lang } from '../contract/types';
 import { containsBannedWord } from '../contract/validators';
+import { callClaudeStructuredTool, resolveAiProviderKeys } from './claudeFallback';
 
 const MODEL = 'gemini-3.5-flash-lite';
 
@@ -47,9 +48,11 @@ function numbersInProposal(prop: FixProposal): string[] {
 export async function phraseProposalsWithGemini(
   proposals: FixProposal[],
   lang: Lang,
-  apiKey: string | undefined = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
+  apiKey?: string,
+  claudeApiKey?: string
 ): Promise<{ ok: true; usedFallback: boolean; proposals: FixProposal[] }> {
-  if (!proposals.length || !apiKey?.trim()) {
+  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+  if (!proposals.length || (!geminiKey && !claudeKey)) {
     return { ok: true, usedFallback: true, proposals };
   }
 
@@ -60,66 +63,83 @@ export async function phraseProposalsWithGemini(
     draftReason: p.reason
   }));
 
-  const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
-  for (const modelName of [MODEL, 'gemini-3.1-flash-lite']) {
-    try {
-      const interaction = await client.interactions.create(
-        {
-          model: modelName,
-          store: false,
-          input: [
-            {
-              type: 'text',
-              text: `Rewrite each house-plan fix proposal title and reason in ${LANG_STYLE[lang]} for a homeowner.
+  const promptText = `Rewrite each house-plan fix proposal title and reason in ${LANG_STYLE[lang]} for a homeowner.
 RULES:
 - Keep EVERY number in numbersMustKeep exact with its unit (m or sq m). Do NOT alter measurements or clause citations.
 - Keep it to 1–2 short calm sentences.
 - NEVER write: approved, safe, compliant, certified, or accurate.
-INPUT: ${JSON.stringify(payload)}`
-            }
-          ],
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: PROPOSAL_SCHEMA
-          }
-        },
-        { timeout_ms: 25_000, retries: { strategy: 'none' } }
-      );
+INPUT: ${JSON.stringify(payload)}`;
 
-      const parsed = JSON.parse((interaction.output_text || '').trim());
-      const map = new Map<string, { title: string; reason: string }>();
-      if (Array.isArray(parsed?.items)) {
-        for (const it of parsed.items) {
-          if (it && typeof it.proposalId === 'string') {
-            map.set(it.proposalId, {
-              title: String(it.title || '').trim(),
-              reason: String(it.reason || '').trim()
-            });
-          }
-        }
+  const applyValidatedItems = (items: any[]) => {
+    const map = new Map<string, { title: string; reason: string }>();
+    for (const it of items) {
+      if (it && typeof it.proposalId === 'string') {
+        map.set(it.proposalId, {
+          title: String(it.title || '').trim(),
+          reason: String(it.reason || '').trim()
+        });
+      }
+    }
+
+    let keptAny = false;
+    const updated = proposals.map((orig) => {
+      const alt = map.get(orig.proposalId);
+      if (!alt || !alt.title || !alt.reason) return orig;
+      if (containsBannedWord(alt.title) || containsBannedWord(alt.reason)) return orig;
+
+      const reqNums = numbersInProposal(orig);
+      const combined = `${alt.title} ${alt.reason}`;
+      if (reqNums.some((n) => !combined.includes(n))) {
+        return orig;
       }
 
-      let keptAny = false;
-      const updated = proposals.map((orig) => {
-        const alt = map.get(orig.proposalId);
-        if (!alt || !alt.title || !alt.reason) return orig;
-        if (containsBannedWord(alt.title) || containsBannedWord(alt.reason)) return orig;
+      keptAny = true;
+      return { ...orig, title: alt.title, reason: alt.reason };
+    });
 
-        const reqNums = numbersInProposal(orig);
-        const combined = `${alt.title} ${alt.reason}`;
-        if (reqNums.some((n) => !combined.includes(n))) {
-          return orig;
-        }
+    return { ok: true as const, usedFallback: !keptAny, proposals: updated };
+  };
 
-        keptAny = true;
-        return { ...orig, title: alt.title, reason: alt.reason };
-      });
+  if (geminiKey) {
+    const client = new GoogleGenAI({ apiKey: geminiKey, apiVersion: 'v1beta' });
+    for (const modelName of [MODEL, 'gemini-3.1-flash-lite']) {
+      try {
+        const interaction = await client.interactions.create(
+          {
+            model: modelName,
+            store: false,
+            input: [{ type: 'text', text: promptText }],
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: PROPOSAL_SCHEMA
+            }
+          },
+          { timeout_ms: 25_000, retries: { strategy: 'none' } }
+        );
 
-      return { ok: true, usedFallback: !keptAny, proposals: updated };
-    } catch {
-      // try next free fallback model
+        const parsed = JSON.parse((interaction.output_text || '').trim());
+        const items = Array.isArray(parsed?.items) ? parsed.items : [];
+        return applyValidatedItems(items);
+      } catch {
+        // try next free fallback model
+      }
     }
   }
+
+  if (claudeKey) {
+    const claudeRes = await callClaudeStructuredTool<{ items?: any[] }>({
+      apiKey: claudeKey,
+      tier: 'fast',
+      toolName: 'submit_phrased_proposals',
+      toolDescription: 'Submit rewritten non-structural fix proposal titles and reasons keeping numbers exact.',
+      inputSchema: PROPOSAL_SCHEMA,
+      content: [{ type: 'text', text: promptText }]
+    });
+    if (claudeRes.ok && Array.isArray(claudeRes.data?.items)) {
+      return applyValidatedItems(claudeRes.data.items);
+    }
+  }
+
   return { ok: true, usedFallback: true, proposals };
 }

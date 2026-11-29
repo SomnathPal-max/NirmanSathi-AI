@@ -281,7 +281,7 @@ export const COPY: Record<Lang, Copy> = {
       'A second opinion, not an approval. Structural safety and approval stay with your licensed engineer and the city.',
     consentHeading: 'Before you upload or save anything',
     consentPoints: [
-      'Your uploaded floor plan, site photos, and voice are sent to Google AI to be read.',
+      'Your uploaded floor plan, site photos, and voice are sent to Google AI to be read (with Anthropic Claude backup if Google AI is unavailable).',
       'Because this site runs on Google free-tier AI, Google may use what you send to improve its products.',
       'Do not upload faces or documents showing personal ID numbers.',
       'You can delete all your saved files, photos, and project records anytime with one button.'
@@ -581,7 +581,7 @@ export const COPY: Record<Lang, Copy> = {
       'यह एक दूसरी राय है, मंज़ूरी नहीं। ढाँचे की मज़बूती और मंज़ूरी आपके लाइसेंस प्राप्त इंजीनियर और नगर निगम के पास रहती है।',
     consentHeading: 'कुछ भी भेजने या सहेजने से पहले पढ़ें',
     consentPoints: [
-      'आपका नक़्शा, ज़मीन की फ़ोटो और आवाज़ पढ़ने के लिए Google AI को भेजे जाते हैं।',
+      'आपका नक़्शा, ज़मीन की फ़ोटो और आवाज़ पढ़ने के लिए Google AI को भेजे जाते हैं (और Google AI न चलने पर Anthropic Claude बैकअप का उपयोग होता है)।',
       'यह वेबसाइट Google के मुफ़्त टियर पर चलती है, इसलिए Google अपने उत्पाद सुधारने के लिए भेजी गई सामग्री का उपयोग कर सकता है।',
       'चेहरे या व्यक्तिगत पहचान नंबर वाले दस्तावेज़ अपलोड न करें।',
       'आप एक बटन से अपनी सारी फ़ाइलें, फ़ोटो और प्रोजेक्ट डेटा कभी भी हटा सकते हैं।'
@@ -880,7 +880,7 @@ export const COPY: Record<Lang, Copy> = {
       'এটি একটি দ্বিতীয় মতামত, অনুমোদন নয়। কাঠামোর সুরক্ষা ও অনুমোদনের দায়িত্ব আপনার লাইসেন্সপ্রাপ্ত ইঞ্জিনিয়ার এবং পৌরসভার।',
     consentHeading: 'কোনো কিছু আপলোড বা সংরক্ষণ করার আগে পড়ুন',
     consentPoints: [
-      'আপনার আপলোড করা নকশা, জমির ছবি এবং কথা পড়ার জন্য Google AI-তে পাঠানো হয়।',
+      'আপনার আপলোড করা নকশা, জমির ছবি এবং কথা পড়ার জন্য Google AI-তে পাঠানো হয় (এবং Google AI না চললে Anthropic Claude ব্যাকআপ ব্যবহার হয়)।',
       'যেহেতু সাইটটি Google-এর বিনামূল্যের টিয়ারে চলে, Google তাদের পরিষেবা উন্নত করতে পাঠানো তথ্য ব্যবহার করতে পারে।',
       'মুখের ছবি বা ব্যক্তিগত নম্বর থাকা কোনো নথি আপলোড করবেন না।',
       'আপনি এক বোতামে যেকোনো সময় আপনার সব ছবি, ফাইল এবং তথ্য মুছে ফেলতে পারেন।'

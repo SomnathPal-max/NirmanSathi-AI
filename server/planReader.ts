@@ -8,6 +8,11 @@ import {
   type WallSide
 } from '../contract/types';
 import { validatePlanData } from '../contract/validators';
+import {
+  callClaudeStructuredTool,
+  normalizeClaudeMediaType,
+  resolveAiProviderKeys
+} from './claudeFallback';
 
 export type PlanReaderModel =
   | 'gemini-3.8-flash'
@@ -43,7 +48,7 @@ export interface ReadPlanRequestBody {
 export type PlanReadResult =
   | {
       ok: true;
-      modelUsed: PlanReaderModel;
+      modelUsed: string;
       planData: PlanData;
       rawTextLength: number;
     }
@@ -547,12 +552,18 @@ function isDailyQuotaMessage(msgLower: string): boolean {
   );
 }
 
-/** Calls Gemini Interactions API with structured output and validates PlanData strictly. */
+/**
+ * Calls free Gemini Interactions API first with structured output, falling back to
+ * Anthropic Claude only when Gemini is unavailable/rate-limited and ANTHROPIC_API_KEY is set.
+ */
 export async function readPlanWithGemini(
   req: ReadPlanRequestBody,
-  apiKey: string | undefined = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
+  apiKey?: string,
+  claudeApiKey?: string
 ): Promise<PlanReadResult> {
-  if (!apiKey || !apiKey.trim()) {
+  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+
+  if (!geminiKey && !claudeKey) {
     return {
       ok: false,
       statusCode: 503,
@@ -604,65 +615,136 @@ export async function readPlanWithGemini(
     });
   }
 
-  const primaryModel = resolvePlanReaderModel(req.model);
-  const candidateModels = buildPlanReaderFallbackChain(primaryModel);
-  const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
   const promptText = buildPlanReadingPrompt(req);
   const failures: Array<{ model: PlanReaderModel; status: number; rawMsg: string; isDaily: boolean }> = [];
 
-  for (const modelUsed of candidateModels) {
-    const t0 = Date.now();
-    console.log(`[planReader] starting model=${modelUsed} pages=${imageInputs.length}`);
+  if (geminiKey) {
+    const primaryModel = resolvePlanReaderModel(req.model);
+    const candidateModels = buildPlanReaderFallbackChain(primaryModel);
+    const client = new GoogleGenAI({ apiKey: geminiKey, apiVersion: 'v1beta' });
 
-    try {
-      const interactionPayload: Record<string, any> = {
-        model: modelUsed,
-        store: false,
-        input: [{ type: 'text', text: promptText }, ...imageInputs],
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: PLAN_DATA_JSON_SCHEMA
-        }
-      };
-      if (modelUsed === 'gemini-3.8-flash' || modelUsed === 'gemini-4-hydrogen') {
-        interactionPayload.generation_config = { thinking_level: 'low' };
-      }
+    for (const modelUsed of candidateModels) {
+      const t0 = Date.now();
+      console.log(`[planReader] starting model=${modelUsed} pages=${imageInputs.length}`);
 
-      const interaction = await client.interactions.create(
-        interactionPayload as any,
-        {
-          timeout_ms: 90_000,
-          retries: { strategy: 'none' }
-        }
-      );
-
-      const rawText = (interaction.output_text || '').trim();
-      console.log(`[planReader] finished model=${modelUsed} ms=${Date.now() - t0} len=${rawText.length}`);
-      if (!rawText) {
-        return {
-          ok: false,
-          statusCode: 422,
-          errorCode: 'UNREADABLE_PLAN',
-          message: 'We could not read this page clearly',
-          details: ['Empty structured response from Gemini.']
-        };
-      }
-
-      let rawJson: any;
       try {
-        rawJson = JSON.parse(rawText);
-      } catch {
-        return {
-          ok: false,
-          statusCode: 422,
-          errorCode: 'UNREADABLE_PLAN',
-          message: 'We could not read this page clearly',
-          details: ['Gemini returned malformed JSON.']
+        const interactionPayload: Record<string, any> = {
+          model: modelUsed,
+          store: false,
+          input: [{ type: 'text', text: promptText }, ...imageInputs],
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: PLAN_DATA_JSON_SCHEMA
+          }
         };
-      }
+        if (modelUsed === 'gemini-3.8-flash' || modelUsed === 'gemini-4-hydrogen') {
+          interactionPayload.generation_config = { thinking_level: 'low' };
+        }
 
-      const normalized = normalizeRawPlanData(rawJson, req);
+        const interaction = await client.interactions.create(
+          interactionPayload as any,
+          {
+            timeout_ms: 90_000,
+            retries: { strategy: 'none' }
+          }
+        );
+
+        const rawText = (interaction.output_text || '').trim();
+        console.log(`[planReader] finished model=${modelUsed} ms=${Date.now() - t0} len=${rawText.length}`);
+        if (!rawText) {
+          return {
+            ok: false,
+            statusCode: 422,
+            errorCode: 'UNREADABLE_PLAN',
+            message: 'We could not read this page clearly',
+            details: ['Empty structured response from Gemini.']
+          };
+        }
+
+        let rawJson: any;
+        try {
+          rawJson = JSON.parse(rawText);
+        } catch {
+          return {
+            ok: false,
+            statusCode: 422,
+            errorCode: 'UNREADABLE_PLAN',
+            message: 'We could not read this page clearly',
+            details: ['Gemini returned malformed JSON.']
+          };
+        }
+
+        const normalized = normalizeRawPlanData(rawJson, req);
+        const validation = validatePlanData(normalized);
+        if (!validation.ok) {
+          return {
+            ok: false,
+            statusCode: 422,
+            errorCode: 'UNREADABLE_PLAN',
+            message: 'We could not read this page clearly',
+            details: validation.errors
+          };
+        }
+
+        return {
+          ok: true,
+          modelUsed,
+          planData: normalized,
+          rawTextLength: rawText.length
+        };
+      } catch (err: any) {
+        const rawMsg = String(err?.message || err || '');
+        const msgLower = rawMsg.toLowerCase();
+        const status = Number(err?.status || err?.statusCode || 0);
+        console.error(`[planReader] ${modelUsed} failure:`, status, rawMsg.slice(0, 260));
+
+        if (isRetryableQuotaOrDemandError(status, msgLower)) {
+          failures.push({
+            model: modelUsed,
+            status,
+            rawMsg,
+            isDaily: isDailyQuotaMessage(msgLower)
+          });
+          continue;
+        }
+
+        // Unexpected Gemini failure — still fall through to Claude if configured
+        failures.push({
+          model: modelUsed,
+          status: status || 502,
+          rawMsg,
+          isDaily: false
+        });
+        break;
+      }
+    }
+  }
+
+  // Last-resort fallback to Anthropic Claude strictly after Gemini has failed (or wasn't configured)
+  if (claudeKey) {
+    console.log(`[planReader] Gemini unavailable, falling back to Anthropic Claude pages=${imageInputs.length}`);
+    const claudeRes = await callClaudeStructuredTool({
+      apiKey: claudeKey,
+      tier: 'plan',
+      toolName: 'submit_floor_plan_data',
+      toolDescription: 'Submit extracted house plan dimensions and confidence fields strictly in metres and square metres.',
+      inputSchema: PLAN_DATA_JSON_SCHEMA,
+      content: [
+        ...imageInputs.map((img) => ({
+          type: 'image' as const,
+          source: {
+            type: 'base64' as const,
+            media_type: normalizeClaudeMediaType(img.mime_type),
+            data: img.data
+          }
+        })),
+        { type: 'text' as const, text: promptText }
+      ]
+    });
+
+    if (claudeRes.ok) {
+      const normalized = normalizeRawPlanData(claudeRes.data, req);
       const validation = validatePlanData(normalized);
       if (!validation.ok) {
         return {
@@ -673,37 +755,28 @@ export async function readPlanWithGemini(
           details: validation.errors
         };
       }
-
       return {
         ok: true,
-        modelUsed,
+        modelUsed: claudeRes.modelUsed,
         planData: normalized,
-        rawTextLength: rawText.length
-      };
-    } catch (err: any) {
-      const rawMsg = String(err?.message || err || '');
-      const msgLower = rawMsg.toLowerCase();
-      const status = Number(err?.status || err?.statusCode || 0);
-      console.error(`[planReader] ${modelUsed} failure:`, status, rawMsg.slice(0, 260));
-
-      if (isRetryableQuotaOrDemandError(status, msgLower)) {
-        failures.push({
-          model: modelUsed,
-          status,
-          rawMsg,
-          isDaily: isDailyQuotaMessage(msgLower)
-        });
-        continue;
-      }
-
-      return {
-        ok: false,
-        statusCode: 502,
-        errorCode: 'GEMINI_ERROR',
-        message: 'We could not read this page clearly',
-        details: [rawMsg.slice(0, 200)]
+        rawTextLength: JSON.stringify(claudeRes.data).length
       };
     }
+
+    if (claudeRes.errorCode === 'CLAUDE_CREDIT_EMPTY') {
+      return {
+        ok: false,
+        statusCode: 429,
+        errorCode: 'GEMINI_DAILY',
+        message: "Today's free AI limit is used up and the backup credit balance is exhausted."
+      };
+    }
+    return {
+      ok: false,
+      statusCode: claudeRes.statusCode,
+      errorCode: 'GEMINI_BUSY',
+      message: 'The AI helper is busy. Try again in about 2 minutes.'
+    };
   }
 
   const last = failures[failures.length - 1];
@@ -714,6 +787,15 @@ export async function readPlanWithGemini(
       errorCode: 'GEMINI_DAILY',
       message:
         "Today's free AI limit is used up. It refills around 1:00 pm India time (midnight Pacific)."
+    };
+  }
+  if (last && !isRetryableQuotaOrDemandError(last.status, last.rawMsg.toLowerCase())) {
+    return {
+      ok: false,
+      statusCode: 502,
+      errorCode: 'GEMINI_ERROR',
+      message: 'We could not read this page clearly',
+      details: [last.rawMsg.slice(0, 200)]
     };
   }
   return {
@@ -744,14 +826,16 @@ function pruneExpiredJobs(): void {
   }
 }
 
-/** Validates request synchronously and runs Gemini plan reading asynchronously to avoid proxy timeouts. */
+/** Validates request synchronously and runs Gemini/Claude plan reading asynchronously to avoid proxy timeouts. */
 export function startPlanReadJob(
   req: ReadPlanRequestBody,
-  apiKey: string | undefined = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
+  apiKey?: string,
+  claudeApiKey?: string
 ): { ok: true; job: PlanReadJob } | { ok: false; error: PlanReadResult } {
   pruneExpiredJobs();
+  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
 
-  if (!apiKey || !apiKey.trim()) {
+  if (!geminiKey && !claudeKey) {
     return {
       ok: false,
       error: {
@@ -785,7 +869,7 @@ export function startPlanReadJob(
   };
   PLAN_READ_JOBS.set(jobId, job);
 
-  readPlanWithGemini(req, apiKey)
+  readPlanWithGemini(req, apiKey, claudeApiKey)
     .then((res) => {
       job.result = res;
       job.status = res.ok ? 'completed' : 'failed';

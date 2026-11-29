@@ -1,6 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
 import type { AirQualityHint, Lang, ResolvedLocation, SitePhotoRecord } from '../contract/types';
 import { containsBannedWord } from '../contract/validators';
+import {
+  callClaudeStructuredTool,
+  normalizeClaudeMediaType,
+  resolveAiProviderKeys
+} from './claudeFallback';
 
 export type GeocodeResult =
   | { ok: true; results: ResolvedLocation[] }
@@ -131,65 +136,99 @@ const HINTS_SCHEMA: Record<string, any> = {
 export async function analyzeSitePhotosWithGemini(
   photos: SitePhotoRecord[],
   language: Lang,
-  apiKey: string | undefined = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
+  apiKey?: string,
+  claudeApiKey?: string
 ): Promise<{ ok: true; hints: string[]; usedAi: boolean }> {
-  if (!photos.length || !apiKey?.trim()) {
+  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+
+  if (!photos.length || (!geminiKey && !claudeKey)) {
     return { ok: true, hints: [], usedAi: false };
   }
 
-  const imageInputs: any[] = [];
+  const parsedImages: Array<{ slot: string; mimeType: string; base64Data: string }> = [];
   for (const photo of photos.slice(0, 8)) {
     const match = String(photo.dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
     if (!match) continue;
-    imageInputs.push({ type: 'text', text: `Photo slot: ${photo.slot}` });
-    imageInputs.push({ type: 'image', data: match[2], mime_type: match[1] });
+    parsedImages.push({ slot: photo.slot, mimeType: match[1], base64Data: match[2] });
   }
 
-  if (imageInputs.length === 0) {
+  if (parsedImages.length === 0) {
     return { ok: true, hints: [], usedAi: false };
   }
 
   const langPrompt =
     language === 'hi' ? 'Hindi' : language === 'bn' ? 'Bengali' : 'plain English';
-
-  const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
-  for (const modelName of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) {
-    try {
-      const interaction = await client.interactions.create(
-        {
-          model: modelName,
-          store: false,
-          input: [
-            {
-              type: 'text',
-              text: `Inspect these plot site-study photos carefully and output 2 to 4 concise practical hints for a homeowner in ${langPrompt}.
+  const promptText = `Inspect these plot site-study photos carefully and output 2 to 4 concise practical hints for a homeowner in ${langPrompt}.
 RULES:
 - NEVER state numeric distances or pretend to measure lengths/setbacks/heights from photos.
 - Focus only on visible shading, tall neighbouring buildings, road traffic/narrowness, standing water/dampness stains, overhead wires, or tree cover.
 - Word hints conservatively as visual observations ("From your photos and answers: ...").
-- NEVER use words: approved, safe, compliant, certified, accurate.`
-            },
-            ...imageInputs
-          ],
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: HINTS_SCHEMA
-          }
-        },
-        { timeout_ms: 30_000, retries: { strategy: 'none' } }
-      );
+- NEVER use words: approved, safe, compliant, certified, accurate.`;
 
-      const parsed = JSON.parse((interaction.output_text || '').trim());
-      const rawHints: string[] = Array.isArray(parsed?.hints) ? parsed.hints : [];
-      const safeHints = rawHints
-        .map((h) => String(h).trim())
-        .filter((h) => h.length > 4 && !containsBannedWord(h))
-        .slice(0, 6);
-      return { ok: true, hints: safeHints, usedAi: safeHints.length > 0 };
-    } catch {
-      // try next free fallback model
+  const filterSafeHints = (rawHints: unknown[]) =>
+    rawHints
+      .map((h) => String(h).trim())
+      .filter((h) => h.length > 4 && !containsBannedWord(h))
+      .slice(0, 6);
+
+  if (geminiKey) {
+    const imageInputs = parsedImages.flatMap((p) => [
+      { type: 'text' as const, text: `Photo slot: ${p.slot}` },
+      { type: 'image' as const, data: p.base64Data, mime_type: p.mimeType }
+    ]);
+    const client = new GoogleGenAI({ apiKey: geminiKey, apiVersion: 'v1beta' });
+    for (const modelName of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']) {
+      try {
+        const interaction = await client.interactions.create(
+          {
+            model: modelName,
+            store: false,
+            input: [{ type: 'text', text: promptText }, ...imageInputs],
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: HINTS_SCHEMA
+            }
+          },
+          { timeout_ms: 30_000, retries: { strategy: 'none' } }
+        );
+
+        const parsed = JSON.parse((interaction.output_text || '').trim());
+        const safeHints = filterSafeHints(Array.isArray(parsed?.hints) ? parsed.hints : []);
+        return { ok: true, hints: safeHints, usedAi: safeHints.length > 0 };
+      } catch {
+        // try next free fallback model
+      }
     }
   }
+
+  if (claudeKey) {
+    const claudeBlocks = parsedImages.flatMap((p) => [
+      { type: 'text' as const, text: `Photo slot: ${p.slot}` },
+      {
+        type: 'image' as const,
+        source: {
+          type: 'base64' as const,
+          media_type: normalizeClaudeMediaType(p.mimeType),
+          data: p.base64Data
+        }
+      }
+    ]);
+    const claudeRes = await callClaudeStructuredTool<{ hints?: string[] }>({
+      apiKey: claudeKey,
+      tier: 'fast',
+      toolName: 'submit_site_photo_hints',
+      toolDescription: 'Submit conservative visual site observations from plot photos without inventing distances.',
+      inputSchema: HINTS_SCHEMA,
+      content: [{ type: 'text', text: promptText }, ...claudeBlocks]
+    });
+    if (claudeRes.ok) {
+      const safeHints = filterSafeHints(
+        Array.isArray(claudeRes.data?.hints) ? claudeRes.data.hints : []
+      );
+      return { ok: true, hints: safeHints, usedAi: safeHints.length > 0 };
+    }
+  }
+
   return { ok: true, hints: [], usedAi: false };
 }

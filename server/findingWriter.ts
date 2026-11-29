@@ -2,6 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import type { Finding, Lang } from '../contract/types';
 import { containsBannedWord, validateFinding } from '../contract/validators';
 import { formatFindingsWithTemplate } from '../rule-engine/findingTemplates';
+import { callClaudeStructuredTool, resolveAiProviderKeys } from './claudeFallback';
 
 export const FINDING_WRITER_MODEL = 'gemini-3.5-flash-lite';
 
@@ -92,7 +93,8 @@ function isSafeAiRewrite(original: Finding, rewritten: Finding): boolean {
 export async function phraseFindingsWithGemini(
   findings: Finding[],
   language: Lang,
-  apiKey: string | undefined = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY
+  apiKey?: string,
+  claudeApiKey?: string
 ): Promise<PhraseFindingsResult> {
   const safeLanguage: Lang = language === 'hi' || language === 'bn' ? language : 'en';
   const templateFallback = formatFindingsWithTemplate(findings, safeLanguage);
@@ -101,7 +103,9 @@ export async function phraseFindingsWithGemini(
     return { ok: true, usedFallback: false, modelUsed: null, fallbackReason: null, findings: [] };
   }
 
-  if (!apiKey || !apiKey.trim()) {
+  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+
+  if (!geminiKey && !claudeKey) {
     return {
       ok: true,
       usedFallback: true,
@@ -111,72 +115,99 @@ export async function phraseFindingsWithGemini(
     };
   }
 
-  const client = new GoogleGenAI({ apiKey: apiKey.trim(), apiVersion: 'v1beta' });
-  const modelsToTry = [FINDING_WRITER_MODEL, 'gemini-3.1-flash-lite'] as const;
-  let lastErrMsg = '';
-
-  for (const modelName of modelsToTry) {
-    try {
-      const interaction = await client.interactions.create(
-        {
-          model: modelName,
-          store: false,
-          input: buildPrompt(findings, safeLanguage),
-          response_format: {
-            type: 'text',
-            mime_type: 'application/json',
-            schema: PHRASED_ITEMS_SCHEMA
-          }
-        },
-        {
-          timeout_ms: 45_000,
-          retries: { strategy: 'none' }
-        }
-      );
-
-      const rawText = (interaction.output_text || '').trim();
-      const parsed = JSON.parse(rawText);
-      const items = Array.isArray(parsed?.items) ? parsed.items : [];
-      const byId = new Map<string, any>();
-      for (const item of items) {
-        if (item && typeof item.findingId === 'string') {
-          byId.set(item.findingId, item);
-        }
+  const mergeValidatedItems = (
+    items: any[],
+    modelName: string
+  ): PhraseFindingsResult => {
+    const byId = new Map<string, any>();
+    for (const item of items) {
+      if (item && typeof item.findingId === 'string') {
+        byId.set(item.findingId, item);
       }
+    }
 
-      let fallbackCount = 0;
-      const merged: Finding[] = findings.map((orig, idx) => {
-        const fb = templateFallback[idx];
-        const aiItem = byId.get(orig.findingId);
-        if (!aiItem) {
-          fallbackCount += 1;
-          return fb;
-        }
-        const candidate: Finding = {
-          ...orig,
-          plainReason: String(aiItem.plainReason || '').trim() || fb.plainReason,
-          builderQuestion: String(aiItem.builderQuestion || '').trim() || fb.builderQuestion,
-          positiveNote: String(aiItem.positiveNote || fb.positiveNote || '').trim(),
-          language: safeLanguage
-        };
-        if (!isSafeAiRewrite(orig, candidate)) {
-          fallbackCount += 1;
-          return fb;
-        }
-        return candidate;
-      });
-
-      const allFallback = fallbackCount === findings.length;
-      return {
-        ok: true,
-        usedFallback: allFallback,
-        modelUsed: allFallback ? null : modelName,
-        fallbackReason: fallbackCount > 0 ? `${fallbackCount}/${findings.length} used template check` : null,
-        findings: merged
+    let fallbackCount = 0;
+    const merged: Finding[] = findings.map((orig, idx) => {
+      const fb = templateFallback[idx];
+      const aiItem = byId.get(orig.findingId);
+      if (!aiItem) {
+        fallbackCount += 1;
+        return fb;
+      }
+      const candidate: Finding = {
+        ...orig,
+        plainReason: String(aiItem.plainReason || '').trim() || fb.plainReason,
+        builderQuestion: String(aiItem.builderQuestion || '').trim() || fb.builderQuestion,
+        positiveNote: String(aiItem.positiveNote || fb.positiveNote || '').trim(),
+        language: safeLanguage
       };
-    } catch (err: any) {
-      lastErrMsg = String(err?.message || err || '').slice(0, 160);
-      console.warn(`[findingWriter] ${modelName} fallback:`, lastErrMsg);
+      if (!isSafeAiRewrite(orig, candidate)) {
+        fallbackCount += 1;
+        return fb;
+      }
+      return candidate;
+    });
+
+    const allFallback = fallbackCount === findings.length;
+    return {
+      ok: true,
+      usedFallback: allFallback,
+      modelUsed: allFallback ? null : modelName,
+      fallbackReason: fallbackCount > 0 ? `${fallbackCount}/${findings.length} used template check` : null,
+      findings: merged
+    };
+  };
+
+  let lastErrMsg = '';
+  if (geminiKey) {
+    const client = new GoogleGenAI({ apiKey: geminiKey, apiVersion: 'v1beta' });
+    const modelsToTry = [FINDING_WRITER_MODEL, 'gemini-3.1-flash-lite'] as const;
+
+    for (const modelName of modelsToTry) {
+      try {
+        const interaction = await client.interactions.create(
+          {
+            model: modelName,
+            store: false,
+            input: buildPrompt(findings, safeLanguage),
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: PHRASED_ITEMS_SCHEMA
+            }
+          },
+          {
+            timeout_ms: 45_000,
+            retries: { strategy: 'none' }
+          }
+        );
+
+        const rawText = (interaction.output_text || '').trim();
+        const parsed = JSON.parse(rawText);
+        const items = Array.isArray(parsed?.items) ? parsed.items : [];
+        return mergeValidatedItems(items, modelName);
+      } catch (err: any) {
+        lastErrMsg = String(err?.message || err || '').slice(0, 160);
+        console.warn(`[findingWriter] ${modelName} fallback:`, lastErrMsg);
+      }
+    }
+  }
+
+  // Fallback to Anthropic Claude strictly after Gemini fails (or isn't set)
+  if (claudeKey) {
+    const claudeRes = await callClaudeStructuredTool<{ items?: any[] }>({
+      apiKey: claudeKey,
+      tier: 'fast',
+      toolName: 'submit_phrased_findings',
+      toolDescription: 'Submit rewritten homeowner findings in plain EN/HI/BN while keeping all digits, units, and sources verbatim.',
+      inputSchema: PHRASED_ITEMS_SCHEMA,
+      content: [{ type: 'text', text: buildPrompt(findings, safeLanguage) }]
+    });
+    if (claudeRes.ok && Array.isArray(claudeRes.data?.items)) {
+      return mergeValidatedItems(claudeRes.data.items, claudeRes.modelUsed);
+    }
+    if (!claudeRes.ok) {
+      lastErrMsg = claudeRes.message;
     }
   }
 
