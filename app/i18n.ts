@@ -299,7 +299,7 @@ export const COPY: Record<Lang, Copy> = {
     ready: 'Ready',
     notSet: 'Waiting for Render / Firebase setup',
     nextStepNote:
-      'Step 3 (Upload PDF or photo, shrink in browser, save pages) is active. AI plan reading (Step 4) comes next.',
+      'Up to 6 shrunk pages fit per project. After saving pages, read your plan with AI or enter measurements manually below.',
     titleRequiredErr: 'Please enter a project name first.',
     uploadHeading: 'Upload Floor Plan (PDF or Photo)',
     uploadPrompt: 'Choose PDF or image file',
@@ -384,7 +384,7 @@ export const COPY: Record<Lang, Copy> = {
     labelLooksFine: 'Looks fine',
     sourcePrefix: 'Source',
     builderQuestionPrefix: 'Question for your builder'
-  ,
+    ,
     manualEntryBtn: 'Enter measurements manually',
     polishFindingsBtn: 'Polish wording with AI',
     polishingFindingsBtn: 'Writing friendly findings...',
@@ -565,7 +565,7 @@ export const COPY: Record<Lang, Copy> = {
     ready: 'तैयार',
     notSet: 'Render / Firebase सेटअप बाकी है',
     nextStepNote:
-      'चरण 3 (PDF या फ़ोटो अपलोड, ब्राउज़र में छोटा करना, सहेजना) सक्रिय है। अगला चरण AI पठन है।',
+      'प्रति प्रोजेक्ट अधिकतम 6 छोटे पन्ने सहेजे जा सकते हैं। पन्ने सहेजने के बाद नीचे AI से पढ़वाएँ या माप खुद लिखें।',
     titleRequiredErr: 'कृपया पहले प्रोजेक्ट का नाम लिखें।',
     uploadHeading: 'फ़्लोर प्लान अपलोड करें (PDF या फ़ोटो)',
     uploadPrompt: 'PDF या इमेज फ़ाइल चुनें',
@@ -654,7 +654,7 @@ export const COPY: Record<Lang, Copy> = {
     polishFindingsBtn: 'AI से आसान भाषा में लिखें',
     polishingFindingsBtn: 'आसान भाषा लिखी जा रही है...',
     templateFallbackNotice:
-      'आपके पुष्ट माप और नियम स्रोतों से बनी प्रमाणित टेम्पलेट भाषा दिखाई जा रही है।',
+      'आपके पुष्ट माप और नियम स्रोतों से बनी मानक टेम्पलेट भाषा दिखाई जा रही है।',
     aiWordingNotice:
       'मुफ़्त Gemini Flash-Lite द्वारा आपकी भाषा में लिखा गया; सभी नंबर और नियम स्रोत ज्यों के त्यों हैं।',
     builderChecklistHeading: 'बिल्डर से पूछने के लिए सवाल सूची',
@@ -691,7 +691,7 @@ export const COPY: Record<Lang, Copy> = {
     fetchAirHintBtn: 'क्षेत्रीय हवा संकेत देखें (1/दिन)',
     fetchingAirHintBtn: 'Open-Meteo संकेत लाया जा रहा है...',
     airDailyCapReached: 'इस प्रोजेक्ट के लिए आज की क्षेत्रीय हवा जाँच (प्रतिदिन 1) पहले ही सहेजी जा चुकी है।',
-    airUnavailableMsg: 'Air hint unavailable right now.',
+    airUnavailableMsg: 'हवा की जानकारी अभी उपलब्ध नहीं है।',
     airDisclaimerText: 'क्षेत्रीय संकेत, आपके प्लॉट की माप नहीं।',
     airCreditLabel: 'हवा डेटा: Open-Meteo',
     sunPathHeading: 'आज का धूप पथ (SunCalc)',
@@ -830,7 +830,7 @@ export const COPY: Record<Lang, Copy> = {
     ready: 'প্রস্তুত',
     notSet: 'Render / Firebase সেটআপ বাকি',
     nextStepNote:
-      'ধাপ ৩ (PDF বা ছবি আপলোড, ব্রাউজারে ছোট করা ও সংরক্ষণ) সক্রিয়। পরের ধাপে AI পঠন আসবে।',
+      'প্রতি প্রজেক্টে সর্বোচ্চ ৬টি ছোট পাতা রাখা যায়। পাতা সংরক্ষণের পর নিচে AI দিয়ে পড়ান বা মাপ নিজে লিখুন।',
     titleRequiredErr: 'অনুগ্রহ করে আগে প্রজেক্টের নাম লিখুন।',
     uploadHeading: 'ফ্লোর প্ল্যান আপলোড করুন (PDF বা ছবি)',
     uploadPrompt: 'PDF বা ছবি বাছুন',
@@ -956,7 +956,7 @@ export const COPY: Record<Lang, Copy> = {
     fetchAirHintBtn: 'আঞ্চলিক বাতাসের ইঙ্গিত দেখুন (দিনে ১ বার)',
     fetchingAirHintBtn: 'Open-Meteo থেকে তথ্য আনা হচ্ছে...',
     airDailyCapReached: 'এই প্রজেক্টের আজকের আঞ্চলিক বাতাসের ইঙ্গিত (দিনে ১টি) আগেই সংরক্ষিত হয়েছে।',
-    airUnavailableMsg: 'Air hint unavailable right now.',
+    airUnavailableMsg: 'বাতাসের তথ্য এখন পাওয়া যাচ্ছে না।',
     airDisclaimerText: 'আঞ্চলিক ইঙ্গিত, আপনার প্লটের মাপ নয়।',
     airCreditLabel: 'বাতাসের তথ্য: Open-Meteo',
     sunPathHeading: 'আজকের সূর্যের গতিপথ (SunCalc)',

@@ -353,8 +353,8 @@ export function FixesPanel({
                   <div className="muted" style={{ fontSize: '0.86rem' }}>
                     {inspectSummary && (
                       <>
-                        v{baseVer.versionNumber}: {inspectSummary.counts.mustFix} Must fix,{' '}
-                        {inspectSummary.counts.looksFine} Looks fine
+                        v{baseVer.versionNumber}: {inspectSummary.counts.mustFix} {t.labelMustFix},{' '}
+                        {inspectSummary.counts.looksFine} {t.labelLooksFine}
                       </>
                     )}
                   </div>

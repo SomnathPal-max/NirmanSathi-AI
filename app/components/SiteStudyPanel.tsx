@@ -497,6 +497,11 @@ export function SiteStudyPanel({
               </label>
             </div>
 
+            {photos.length >= maxPhotos && (
+              <div className="warning-box" data-testid="photo-cap-banner">
+                {t.sitePhotosCapNote}: {photos.length} / {maxPhotos}
+              </div>
+            )}
             {photoError && <div className="error-box">{photoError}</div>}
 
             {photos.length > 0 && (

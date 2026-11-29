@@ -642,10 +642,15 @@ function OwnerWorkspaceApp() {
         setReadError(formatLimitOrErrorMessage('gemini_busy', lang));
       } else if (code === 'JOB_NOT_FOUND') {
         setReadError(formatLimitOrErrorMessage('server_restarted', lang));
-      } else if (err instanceof Error && err.message) {
-        setReadError(err.message);
       } else {
-        setReadError(formatLimitOrErrorMessage(classifyError(err), lang));
+        const classified = classifyError(err);
+        if (classified !== 'unknown') {
+          setReadError(formatLimitOrErrorMessage(classified, lang));
+        } else if (err instanceof Error && err.message) {
+          setReadError(err.message);
+        } else {
+          setReadError(formatLimitOrErrorMessage('unknown', lang));
+        }
       }
     } finally {
       setReadingBusy(false);
@@ -1471,6 +1476,11 @@ function OwnerWorkspaceApp() {
               <p className="muted" style={{ margin: '6px 0 0' }}>
                 {t.uploadHelp}
               </p>
+              {remainingPageSlots <= 0 && (
+                <div className="warning-box" data-testid="page-cap-banner">
+                  {t.pageCapReachedMsg}
+                </div>
+              )}
 
               {uploadProgress && (
                 <div className="info-box" data-testid="upload-progress">

@@ -484,7 +484,7 @@ function checkVentilation(
             plainReason: `${room.name} shows a ventilation opening to ${qualifying[0].opensTo}, but its width (m) or area (sq m) is missing on the plan to verify the minimum ${bathOpeningRule.minAreaSqM ?? '?'} sq m and ${bathOpeningRule.minWidthM ?? '?'} m side rule.`,
             sourceDocument: bathOpeningRule.document,
             sourceClause: bathOpeningRule.clause,
-            builderQuestion: `Please confirm the ventilator size in ${room.name} is at least ${bathOpeningRule.minAreaSqM ?? 0.3} sq m with minimum side ${bathOpeningRule.minWidthM ?? 0.3} m${shaftHintRule ? ` (and if using a shaft, shaft >= ${shaftHintRule.minAreaSqM} sq m, min width ${shaftHintRule.minWidthM} m)` : ''}.`,
+            builderQuestion: `Please confirm the ventilator size in ${room.name} is at least ${bathOpeningRule.minAreaSqM ?? ASK_MUNICIPALITY} sq m with minimum side ${bathOpeningRule.minWidthM ?? ASK_MUNICIPALITY} m${shaftHintRule ? ` (and if using a shaft, shaft >= ${shaftHintRule.minAreaSqM} sq m, min width ${shaftHintRule.minWidthM} m)` : ''}.`,
             numbersUsed: [
               ...(bathOpeningRule.minAreaSqM !== undefined
                 ? [{ label: 'Minimum opening area', value: bathOpeningRule.minAreaSqM, unit: 'sq m' as const }]
@@ -625,7 +625,11 @@ function checkStairs(
       continue;
     }
 
-    const assumedHeight = buildingHeightM ?? (floorsCount <= 2 ? 7.0 : null);
+    const assumedHeight =
+      buildingHeightM ??
+      (floorsCount <= 2 && knowledge.defaultFloorHeightM !== null
+        ? floorsCount * knowledge.defaultFloorHeightM
+        : null);
     const tierRule =
       assumedHeight !== null && widthTierRules.length > 0
         ? selectHeightTierRule(widthTierRules, assumedHeight)
@@ -703,6 +707,11 @@ function checkStairs(
     }
 
     if (broken.length > 0) {
+      const stairParts: string[] = [];
+      if (requiredWidthM !== null) stairParts.push(`width >= ${requiredWidthM} m`);
+      if (nbcStairRule?.maxRiserM !== undefined) stairParts.push(`riser <= ${nbcStairRule.maxRiserM} m`);
+      if (nbcStairRule?.minTreadM !== undefined) stairParts.push(`tread >= ${nbcStairRule.minTreadM} m`);
+      const stairTargetMsg = stairParts.length > 0 ? stairParts.join(', ') : ASK_MUNICIPALITY;
       findings.push(
         makeFinding({
           id: `c4_${stair.stairId}`,
@@ -714,7 +723,7 @@ function checkStairs(
             ? `${widthDoc} & ${nbcStairRule.document}`
             : widthDoc,
           sourceClause: `${widthClause}${nbcStairRule ? ` / ${nbcStairRule.clause}` : ''}`,
-          builderQuestion: `Can we adjust the stair flight so width >= ${requiredWidthM ?? 1.0} m, riser <= ${nbcStairRule?.maxRiserM ?? 0.19} m, and tread >= ${nbcStairRule?.minTreadM ?? 0.25} m?`,
+          builderQuestion: `Can we adjust the stair flight so ${stairTargetMsg}?`,
           numbersUsed: brokenMeasurements
         })
       );
@@ -725,7 +734,7 @@ function checkStairs(
           versionId,
           checkName: 'stairs',
           label: 'Ask engineer',
-          plainReason: `Staircase (${stair.stairId}) is missing confirmed ${missing.join(', ')}, so full stair safety rules cannot be verified yet.`,
+          plainReason: `Staircase (${stair.stairId}) is missing confirmed ${missing.join(', ')}, so full stair rules cannot be verified yet.`,
           sourceDocument: nbcStairRule?.document || widthDoc,
           sourceClause: nbcStairRule?.clause || widthClause,
           builderQuestion: `What are the confirmed ${missing.join(', ')} for the staircase/steps (${stair.stairId})?`
@@ -797,7 +806,10 @@ function checkSetbacks(
   }
 
   const heightUsed =
-    buildingOutline.buildingHeightM ?? (floorsCount <= 2 ? floorsCount * (knowledge.defaultFloorHeightM ?? 2.9) : null);
+    buildingOutline.buildingHeightM ??
+    (floorsCount <= 2 && knowledge.defaultFloorHeightM !== null
+      ? floorsCount * knowledge.defaultFloorHeightM
+      : null);
 
   if (heightUsed === null) {
     return [
@@ -1043,7 +1055,7 @@ function checkSunAndDirection(
         plainReason: `Sun hint for ${locationTxt}: with North at ${r2(northDirectionDeg)} deg, no habitable room relies solely on West windows (afternoon sun azimuth ${westSunAz} deg, noon altitude ${noonAlt} deg).${eastMorningRooms.length > 0 ? ` Morning sun reaches ${eastMorningRooms.join(', ')}.` : ''}`,
         sourceDocument: 'SunCalc v2 Solar Geometry (Advisory Hint)',
         sourceClause: `Orientation Check (North ${r2(northDirectionDeg)} deg)`,
-        builderQuestion: 'Ask your builder for 0.45 m–0.6 m chajja overhangs above exterior windows to keep monsoon rain and harsh glare out.',
+        builderQuestion: 'Ask your builder about exterior window sunshades (chajja) to keep monsoon rain and harsh glare out.',
         numbersUsed: [
           { label: 'North angle', value: r2(northDirectionDeg), unit: 'deg' },
           { label: 'Afternoon sun azimuth', value: westSunAz, unit: 'deg' },

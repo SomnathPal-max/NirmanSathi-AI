@@ -11,6 +11,7 @@ import type {
 } from '../../contract/types';
 import { validatePlanData } from '../../contract/validators';
 import type { Copy, Lang } from '../i18n';
+import { formatLimitOrErrorMessage } from '../lib/limits';
 import type { PlanReaderModelChoice } from '../lib/planReaderClient';
 import {
   collectNeedsAttentionItems,
@@ -89,6 +90,7 @@ function confidenceLabel(conf: Confidence, t: Copy): string {
 /** Interactive plan reading, visual overlay, priority review, and confirmation panel (Step 4). */
 export function PlanConfirmPanel({
   t,
+  lang,
   files,
   selectedModel,
   onSelectModel,
@@ -281,6 +283,12 @@ export function PlanConfirmPanel({
           >
             {t.retryReadBtn}
           </button>
+        </div>
+      )}
+
+      {!readError && readingsUsed >= maxReadingsPerDay && (
+        <div className="warning-box" data-testid="read-daily-cap-banner">
+          {formatLimitOrErrorMessage('owner_daily_limit', lang)}
         </div>
       )}
 

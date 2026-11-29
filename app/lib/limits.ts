@@ -107,7 +107,7 @@ const MESSAGES: Record<ErrorKind, Record<Lang, string>> = {
   },
   server_restarted: {
     en: 'The server restarted or woke up from sleep. Your saved data is untouched — please try again.',
-    hi: 'सर्वर फिर से शुरू हुआ है। आपका सहेजा गया डेटा सुरक्षित है — कृपया फिर प्रयास करें।',
+    hi: 'सर्वर फिर से शुरू हुआ है। आपका सहेजा गया डेटा अछूता है — कृपया फिर प्रयास करें।',
     bn: 'সার্ভার আবার চালু হয়েছে। আপনার সংরক্ষিত তথ্য অক্ষত আছে — অনুগ্রহ করে আবার চেষ্টা করুন।'
   },
   firebase_unconfigured: {

@@ -138,7 +138,11 @@ export function SharePacketView({ token, initialLang }: SharePacketViewProps) {
             {packet.snapshot.findings.map((f) => (
               <div key={f.findingId} className="item-editor-card">
                 <span className={f.label === 'Must fix' ? 'badge conf-low' : f.label === 'Ask engineer' ? 'badge badge-warn' : 'badge badge-ok'}>
-                  {f.label}
+                  {f.label === 'Must fix'
+                    ? t.labelMustFix
+                    : f.label === 'Ask engineer'
+                      ? t.labelAskEngineer
+                      : t.labelLooksFine}
                 </span>
                 <p style={{ margin: '6px 0' }}>{f.plainReason}</p>
                 <div className="muted" style={{ fontSize: '0.84rem' }}>
