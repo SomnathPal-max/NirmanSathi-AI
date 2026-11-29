@@ -246,8 +246,8 @@ export function PlanConfirmPanel({
               disabled={readingBusy}
               data-testid="reader-model-select"
             >
-              <option value="gemini-3.8-flash">Gemini 3.8 Flash (5 RPM)</option>
-              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (5 RPM)</option>
+              <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
             </select>
           </label>
           <button

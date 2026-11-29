@@ -210,6 +210,12 @@ function OwnerWorkspaceApp() {
   const [deleteProgressMsg, setDeleteProgressMsg] = useState<string | null>(null);
   const [deleteDoneMsg, setDeleteDoneMsg] = useState<string | null>(null);
 
+  // Guided multi-step workspace & clean UI states
+  const [activeStep, setActiveStep] = useState<1 | 2 | 3 | 4 | 5 | 6>(1);
+  const [showStatusModal, setShowStatusModal] = useState(false);
+  const [showOptionalProjectDetails, setShowOptionalProjectDetails] = useState(false);
+  const [showNewProjectForm, setShowNewProjectForm] = useState(false);
+
   const sessionUid = firebase?.sessionUser?.uid || null;
   const activeProject = projects.find((p) => p.projectId === selectedProjectId) || null;
 
@@ -458,6 +464,7 @@ function OwnerWorkspaceApp() {
       setBudgetInr('');
       setFamilySize('');
       setBuilderNotes('');
+      setShowNewProjectForm(false);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg === 'PROJECT_CAP_REACHED') {
@@ -737,6 +744,7 @@ function OwnerWorkspaceApp() {
         setVersions((prev) => [localVer, ...prev]);
       }
       setDraftConfirmed(true);
+      setActiveStep(3);
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.startsWith('INVALID_PLAN_DATA:')) {
@@ -1201,15 +1209,44 @@ function OwnerWorkspaceApp() {
   };
 
   const projectLimitReached = !canCreateProject(projects.length, limits);
+  const hasConfirmedPlan = versions.length > 0;
+  const shouldShowNewProjectForm = showNewProjectForm || projects.length === 0;
 
   return (
     <main className="laptop-shell">
       <header className="top-bar">
-        <div>
-          <h1 className="brand">{t.title}</h1>
-          <div className="muted">{t.tagline}</div>
+        <div className="brand-wrap">
+          <span className="brand-mark" aria-hidden="true">
+            NS
+          </span>
+          <div>
+            <h1 className="brand">{t.title}</h1>
+            <div className="brand-tagline">{t.tagline}</div>
+          </div>
+          {consentAccepted && activeProject && (
+            <button
+              type="button"
+              className="project-pill"
+              onClick={() => setActiveStep(1)}
+              data-testid="active-project-pill"
+            >
+              <span>
+                {t.activeProjectChipPrefix}: {activeProject.title}
+              </span>
+            </button>
+          )}
         </div>
+
         <div className="top-controls">
+          <button
+            type="button"
+            className="pill-btn"
+            onClick={() => setShowStatusModal(true)}
+            data-testid="open-status-modal-btn"
+          >
+            {t.statusLimitsBtn} ({counter.planReadingsUsed}/{limits.maxPlanReadingsPerDay})
+          </button>
+
           {consentAccepted && (
             <button
               type="button"
@@ -1220,6 +1257,7 @@ function OwnerWorkspaceApp() {
               {t.reviewNoticeLink}
             </button>
           )}
+
           <div className="lang-group" role="group" aria-label="Language">
             {(['en', 'hi', 'bn'] as Lang[]).map((code) => (
               <button
@@ -1235,513 +1273,758 @@ function OwnerWorkspaceApp() {
         </div>
       </header>
 
-      <section className="card safety-banner" data-testid="safety-banner">
+      {showStatusModal && (
+        <div
+          className="modal-backdrop"
+          onClick={() => setShowStatusModal(false)}
+          data-testid="status-limits-modal"
+        >
+          <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <h2 style={{ margin: 0, fontSize: '1.15rem' }}>{t.statusHeading}</h2>
+              <button
+                type="button"
+                className="btn btn-inline btn-secondary"
+                onClick={() => setShowStatusModal(false)}
+                data-testid="close-status-modal-btn"
+              >
+                {t.closeBtn}
+              </button>
+            </div>
+            <div className="status-row">
+              <span>{t.serverStatus}</span>
+              <span className={`badge ${serverOk ? 'badge-ok' : 'badge-warn'}`}>
+                {serverOk ? t.ready : t.notSet}
+              </span>
+            </div>
+            <div className="status-row">
+              <span>{t.firebaseStatus}</span>
+              <span className={`badge ${firebase?.configured ? 'badge-ok' : 'badge-warn'}`}>
+                {firebase?.configured ? `${t.ready} (${firebase.projectId})` : t.notSet}
+              </span>
+            </div>
+            <div className="status-row">
+              <span>{t.geminiKeyStatus}</span>
+              <span
+                className={`badge ${geminiKeyConfigured ? 'badge-ok' : 'badge-warn'}`}
+                data-testid="gemini-status-badge"
+              >
+                {geminiKeyConfigured ? t.ready : t.notSet}
+              </span>
+            </div>
+
+            <h3 style={{ fontSize: '0.96rem', margin: '16px 0 6px' }}>{t.allowanceHeading}</h3>
+            <div className="status-row">
+              <span>{t.projectsUsedLabel}</span>
+              <strong>
+                {projects.length} / {limits.maxProjects}
+              </strong>
+            </div>
+            <div className="status-row">
+              <span>{t.planReadingsTodayLabel}</span>
+              <strong>
+                {counter.planReadingsUsed} / {limits.maxPlanReadingsPerDay}
+              </strong>
+            </div>
+            <div className="status-row">
+              <span>{t.voiceWalksTodayLabel}</span>
+              <strong>
+                {counter.voiceWalksUsed} / {limits.maxVoiceWalksPerDay}
+              </strong>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <section className="safety-banner" data-testid="safety-banner">
         <strong>{t.safetyLine}</strong>
       </section>
 
       {!consentAccepted ? (
-        <section className="card consent-card" data-testid="consent-gate">
-          <h2>{t.consentHeading}</h2>
-          <ul className="consent-list">
-            {t.consentPoints.map((pt, idx) => (
-              <li key={idx}>{pt}</li>
-            ))}
-          </ul>
-          <label className="checkbox-row">
-            <input
-              type="checkbox"
-              checked={consentChecked}
-              onChange={(e) => setConsentChecked(e.target.checked)}
-              data-testid="consent-checkbox"
-            />
-            <span>{t.consentCheckbox}</span>
-          </label>
-          <button
-            type="button"
-            className="btn"
-            disabled={!consentChecked}
-            onClick={handleAcceptConsent}
-            data-testid="consent-continue-btn"
-          >
-            {t.consentContinueBtn}
-          </button>
+        <section className="hero-landing">
+          <div className="hero-card" data-testid="hero-how-it-works">
+            <span className="hero-eyebrow">{t.heroEyebrow}</span>
+            <h2 className="hero-title">{t.heroTitle}</h2>
+            <p className="hero-subtitle">{t.heroSubtitle}</p>
+
+            <h3 style={{ fontSize: '1.02rem', margin: '0 0 4px', color: '#0f172a' }}>
+              {t.howItWorksHeading}
+            </h3>
+            <div className="how-grid">
+              {t.howItWorksSteps.map((stepLine, idx) => {
+                const [stepTitle, ...rest] = stepLine.split(' — ');
+                const stepDesc = rest.join(' — ');
+                return (
+                  <div key={idx} className="how-card">
+                    <div className="how-card-title">{stepTitle}</div>
+                    {stepDesc && <p className="how-card-desc">{stepDesc}</p>}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="labels-guide">
+              <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#334155' }}>
+                {t.labelsGuideHeading}
+              </div>
+              <div className="labels-guide-grid">
+                <div className="label-guide-item">
+                  <span className="badge conf-low" style={{ marginBottom: 6 }}>
+                    {t.labelMustFix}
+                  </span>
+                  <div>{t.labelMustFixDesc}</div>
+                </div>
+                <div className="label-guide-item">
+                  <span className="badge badge-warn" style={{ marginBottom: 6 }}>
+                    {t.labelAskEngineer}
+                  </span>
+                  <div>{t.labelAskEngineerDesc}</div>
+                </div>
+                <div className="label-guide-item">
+                  <span className="badge badge-ok" style={{ marginBottom: 6 }}>
+                    {t.labelLooksFine}
+                  </span>
+                  <div>{t.labelLooksFineDesc}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <section className="consent-card" data-testid="consent-gate">
+            <h2 style={{ marginTop: 0 }}>{t.consentHeading}</h2>
+            <ul className="consent-list">
+              {t.consentPoints.map((pt, idx) => (
+                <li key={idx}>{pt}</li>
+              ))}
+            </ul>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={consentChecked}
+                onChange={(e) => setConsentChecked(e.target.checked)}
+                data-testid="consent-checkbox"
+              />
+              <span>{t.consentCheckbox}</span>
+            </label>
+            <button
+              type="button"
+              className="btn"
+              disabled={!consentChecked}
+              onClick={handleAcceptConsent}
+              data-testid="consent-continue-btn"
+            >
+              {t.consentContinueBtn}
+            </button>
+          </section>
         </section>
       ) : (
-        <>
-        <div className="workspace-grid" data-testid="main-workspace">
-          <div className="stack-col">
-            <section className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <h2 style={{ margin: 0 }}>
-                  {t.projectsHeading} ({projects.length}/{limits.maxProjects})
-                </h2>
+        <div data-testid="main-workspace">
+          {/* Guided Horizontal 6-Step Bar */}
+          <nav className="stepper-bar" aria-label="Review workflow steps">
+            {([1, 2, 3, 4, 5, 6] as const).map((stepNum) => {
+              const isLocked =
+                !hasConfirmedPlan &&
+                (stepNum === 3 || stepNum === 5 || (stepNum === 6 && !deleteDoneMsg));
+              const isDone =
+                (stepNum === 1 && (shownFiles.length > 0 || hasConfirmedPlan)) ||
+                (stepNum === 2 && hasConfirmedPlan) ||
+                (stepNum === 3 && hasConfirmedPlan && persistedFindings.length > 0) ||
+                (stepNum === 4 && (sitePhotos.length > 0 || siteStudy.location !== null)) ||
+                (stepNum === 5 && (versions.length > 1 || rejectedProposalIds.length > 0)) ||
+                (stepNum === 6 && activeSharePacket !== null);
+
+              return (
                 <button
+                  key={stepNum}
                   type="button"
-                  className="btn btn-secondary btn-inline"
-                  onClick={() => firebase && refreshWorkspace(firebase)}
-                  disabled={!firebase?.configured}
+                  disabled={isLocked}
+                  title={isLocked ? t.stepUnlockHint : undefined}
+                  className={`step-tab ${activeStep === stepNum ? 'active' : ''} ${isDone ? 'done' : ''}`}
+                  onClick={() => setActiveStep(stepNum)}
+                  data-testid={`stepper-tab-${stepNum}`}
                 >
-                  {t.refreshBtn}
+                  {isDone && activeStep !== stepNum ? '✓ ' : ''}
+                  {t.stepNavLabels[stepNum - 1]}
                 </button>
-              </div>
+              );
+            })}
+          </nav>
 
-              {!firebase?.configured && (
-                <div className="info-box" data-testid="firebase-unconfigured-notice">
-                  {formatLimitOrErrorMessage('firebase_unconfigured', lang)}
-                </div>
-              )}
+          {firebase?.authNotice && <div className="error-box" style={{ marginBottom: 14 }}>{firebase.authNotice}</div>}
+          {bannerError && (
+            <div className="error-box" style={{ marginBottom: 14 }} data-testid="limit-or-error-banner">
+              {bannerError}
+            </div>
+          )}
 
-              {firebase?.authNotice && <div className="error-box">{firebase.authNotice}</div>}
-              {bannerError && (
-                <div className="error-box" data-testid="limit-or-error-banner">
-                  {bannerError}
-                </div>
-              )}
-
-              <div className="project-list" style={{ marginTop: 12 }}>
-                {projects.length === 0 ? (
-                  <p className="muted" style={{ margin: 0 }}>
-                    {t.noProjectsYet}
-                  </p>
-                ) : (
-                  projects.map((proj) => (
-                    <button
-                      key={proj.projectId}
-                      type="button"
-                      className={`project-item ${proj.projectId === selectedProjectId ? 'selected' : ''}`}
-                      onClick={() => handleSelectProject(proj.projectId)}
-                    >
-                      <div style={{ fontWeight: 700 }}>{proj.title}</div>
-                      <div className="muted">
-                        {proj.uploadLocation ? `${proj.uploadLocation}, ` : ''}
-                        {proj.city} • {proj.needs.floors} {t.unitFloors}
-                        {proj.needs.plotSizeSqM ? ` • ${proj.needs.plotSizeSqM} ${t.unitSqM}` : ''}
-                      </div>
-                    </button>
-                  ))
-                )}
-              </div>
-            </section>
-
-            <section className="card">
-              <h2>{t.newProjectHeading}</h2>
-              {projectLimitReached && (
-                <div className="error-box" data-testid="project-cap-banner">
-                  {formatLimitOrErrorMessage('project_cap', lang)}
-                </div>
-              )}
-              <form onSubmit={handleCreateProject}>
-                <label className="field-label">
-                  {t.projectTitleLabel}
-                  <input
-                    type="text"
-                    className="input-text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder={t.projectTitlePlaceholder}
-                    maxLength={120}
-                    disabled={projectLimitReached}
-                  />
-                </label>
-
-                <div className="field-grid">
-                  <label className="field-label">
-                    {t.cityLabel}
-                    <input
-                      type="text"
-                      className="input-text"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      maxLength={80}
-                      disabled={projectLimitReached}
-                    />
-                  </label>
-                  <label className="field-label">
-                    {t.uploadLocationLabel}
-                    <input
-                      type="text"
-                      className="input-text"
-                      value={uploadLocation}
-                      onChange={(e) => setUploadLocation(e.target.value)}
-                      placeholder={t.uploadLocationPlaceholder}
-                      maxLength={120}
-                      disabled={projectLimitReached}
-                    />
-                  </label>
-                </div>
-
-                <div className="field-grid">
-                  <label className="field-label">
-                    {t.plotSizeLabel}
-                    <input
-                      type="number"
-                      min="1"
-                      step="0.01"
-                      className="input-text"
-                      value={plotSizeSqM}
-                      onChange={(e) => setPlotSizeSqM(e.target.value)}
-                      disabled={projectLimitReached}
-                    />
-                  </label>
-                  <label className="field-label">
-                    {t.floorsLabel}
-                    <input
-                      type="number"
-                      min="1"
-                      max="50"
-                      className="input-text"
-                      value={floors}
-                      onChange={(e) => setFloors(e.target.value)}
-                      disabled={projectLimitReached}
-                    />
-                  </label>
-                </div>
-
-                <div className="field-grid">
-                  <label className="field-label">
-                    {t.budgetLabel}
-                    <input
-                      type="number"
-                      min="0"
-                      className="input-text"
-                      value={budgetInr}
-                      onChange={(e) => setBudgetInr(e.target.value)}
-                      disabled={projectLimitReached}
-                    />
-                  </label>
-                  <label className="field-label">
-                    {t.familySizeLabel}
-                    <input
-                      type="number"
-                      min="1"
-                      max="50"
-                      className="input-text"
-                      value={familySize}
-                      onChange={(e) => setFamilySize(e.target.value)}
-                      disabled={projectLimitReached}
-                    />
-                  </label>
-                </div>
-
-                <label className="field-label">
-                  {t.builderNotesLabel}
-                  <textarea
-                    className="textarea-text"
-                    value={builderNotes}
-                    onChange={(e) => setBuilderNotes(e.target.value)}
-                    placeholder={t.builderNotesPlaceholder}
-                    maxLength={2000}
-                    disabled={projectLimitReached}
-                  />
-                </label>
-
-                <button
-                  type="submit"
-                  className="btn"
-                  disabled={busy || projectLimitReached}
-                  data-testid="create-project-btn"
-                >
-                  {busy ? t.creatingBtn : t.createProjectBtn}
-                </button>
-              </form>
-            </section>
-          </div>
-
-          <div className="stack-col">
-            <section className="card">
-              <h2>{t.uploadHeading}</h2>
-              {!activeProject && (
-                <p className="muted" style={{ marginTop: 0 }}>
-                  {t.noActiveProject}
-                </p>
-              )}
-
-              {!firebase?.configured && (
-                <div className="warning-box" data-testid="local-preview-warning">
-                  {t.localPreviewWarning}
-                </div>
-              )}
-
-              <label className="field-label">
-                {t.uploadPrompt}
-                <input
-                  type="file"
-                  accept="application/pdf,image/*"
-                  onChange={handlePlanFileUpload}
-                  disabled={busy || remainingPageSlots <= 0 || (Boolean(firebase?.configured) && !activeProject)}
-                  data-testid="plan-upload-input"
-                  style={{ display: 'block', marginTop: 8, width: '100%' }}
-                />
-              </label>
-              <p className="muted" style={{ margin: '6px 0 0' }}>
-                {t.uploadHelp}
-              </p>
-              {remainingPageSlots <= 0 && (
-                <div className="warning-box" data-testid="page-cap-banner">
-                  {t.pageCapReachedMsg}
-                </div>
-              )}
-
-              {uploadProgress && (
-                <div className="info-box" data-testid="upload-progress">
-                  {uploadProgress}
-                </div>
-              )}
-              {uploadError && (
-                <div className="error-box" data-testid="upload-error">
-                  {uploadError}
-                </div>
-              )}
-
-              <div className="field-grid" style={{ marginTop: 12 }}>
-                <label className="field-label" style={{ marginTop: 0 }}>
-                  {t.uploadLocationLabel}
-                  <input
-                    type="text"
-                    className="input-text"
-                    value={activeLocationEdit}
-                    onChange={(e) => setActiveLocationEdit(e.target.value)}
-                    placeholder={t.uploadLocationPlaceholder}
-                    maxLength={120}
-                  />
-                </label>
-                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                  {supportsSpeechDictation() && (
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-inline"
-                      onClick={handleToggleDictation}
-                    >
-                      {dictating ? t.stopSpeakBtn : t.speakNoteBtn}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-inline"
-                    onClick={handleSaveNotesAndLocation}
-                    disabled={busy || !activeProject}
-                    data-testid="save-notes-btn"
-                  >
-                    {t.saveNotesBtn}
-                  </button>
-                </div>
-              </div>
-
-              <label className="field-label">
-                {t.builderNotesLabel}
-                <textarea
-                  className="textarea-text"
-                  value={activeNotesEdit}
-                  onChange={(e) => setActiveNotesEdit(e.target.value)}
-                  placeholder={t.builderNotesPlaceholder}
-                  maxLength={2000}
-                />
-              </label>
-
-              {notesFeedback && <div className="success-box">{notesFeedback}</div>}
-
-              <div style={{ marginTop: 14 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <strong>
-                    {t.savedPagesHeading} ({storageSummary.pageCount}/{storageSummary.maxPages})
-                  </strong>
-                  <span className="muted" data-testid="storage-summary">
-                    {t.storageUsedLabel}: {(storageSummary.totalShrunkBytes / 1024).toFixed(1)} KB (
-                    {storageSummary.percentOfTotalFreeDb}% of 1 GiB)
-                  </span>
-                </div>
-
-                {shownFiles.length === 0 ? (
-                  <p className="muted">{t.noPagesYet}</p>
-                ) : (
-                  <div className="pages-grid" data-testid="uploaded-pages-grid">
-                    {shownFiles.map((file) => (
-                      <div key={file.fileId} className="page-card" data-testid="uploaded-page-card">
-                        <img
-                          className="page-thumb"
-                          src={file.dataUrl}
-                          alt={`Plan page ${file.pageNumber}`}
-                        />
-                        <div style={{ marginTop: 8, fontWeight: 600 }}>
-                          Page {file.pageNumber} ({file.widthPx}×{file.heightPx} px)
-                        </div>
-                        <div className="muted">
-                          {(file.shrunkBytes / 1024).toFixed(1)} KB Base64 (from{' '}
-                          {(file.originalBytes / 1024).toFixed(1)} KB)
-                        </div>
+          {/* STEP 1: Project Selection & Plan Upload */}
+          {activeStep === 1 && (
+            <section data-testid="workspace-step-1">
+              <div className="workspace-grid">
+                <div className="stack-col">
+                  <section className="card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                      <h2 style={{ margin: 0 }}>
+                        {t.projectsHeading} ({projects.length}/{limits.maxProjects})
+                      </h2>
+                      {projects.length > 0 && (
                         <button
                           type="button"
-                          className="btn btn-secondary btn-inline"
-                          style={{ marginTop: 8, width: '100%' }}
-                          onClick={() => handleDeletePage(file.fileId)}
+                          className="btn btn-inline btn-secondary"
+                          onClick={() => setShowNewProjectForm((v) => !v)}
+                          disabled={projectLimitReached}
+                          data-testid="toggle-new-project-btn"
                         >
-                          {t.deletePageBtn}
+                          {shouldShowNewProjectForm ? t.closeBtn : `+ ${t.newProjectHeading}`}
+                        </button>
+                      )}
+                    </div>
+
+                    {!firebase?.configured && (
+                      <div className="info-box" data-testid="firebase-unconfigured-notice">
+                        {formatLimitOrErrorMessage('firebase_unconfigured', lang)}
+                      </div>
+                    )}
+
+                    <div className="project-list" style={{ marginTop: 12 }}>
+                      {projects.length === 0 ? (
+                        <p className="muted" style={{ margin: 0 }}>
+                          {t.noProjectsYet}
+                        </p>
+                      ) : (
+                        projects.map((proj) => (
+                          <button
+                            key={proj.projectId}
+                            type="button"
+                            className={`project-item ${proj.projectId === selectedProjectId ? 'selected' : ''}`}
+                            onClick={() => handleSelectProject(proj.projectId)}
+                          >
+                            <div style={{ fontWeight: 700 }}>{proj.title}</div>
+                            <div className="muted">
+                              {proj.uploadLocation ? `${proj.uploadLocation}, ` : ''}
+                              {proj.city} • {proj.needs.floors} {t.unitFloors}
+                              {proj.needs.plotSizeSqM ? ` • ${proj.needs.plotSizeSqM} ${t.unitSqM}` : ''}
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    {shouldShowNewProjectForm && (
+                      <div style={{ marginTop: 18, paddingTop: 16, borderTop: '1px solid #e2e8f0' }}>
+                        <h3 style={{ margin: '0 0 8px', fontSize: '1.02rem' }}>{t.newProjectHeading}</h3>
+                        {projectLimitReached && (
+                          <div className="error-box" data-testid="project-cap-banner">
+                            {formatLimitOrErrorMessage('project_cap', lang)}
+                          </div>
+                        )}
+                        <form onSubmit={handleCreateProject}>
+                          <label className="field-label">
+                            {t.projectTitleLabel}
+                            <input
+                              type="text"
+                              className="input-text"
+                              value={title}
+                              onChange={(e) => setTitle(e.target.value)}
+                              placeholder={t.projectTitlePlaceholder}
+                              maxLength={120}
+                              disabled={projectLimitReached}
+                            />
+                          </label>
+
+                          <div className="field-grid">
+                            <label className="field-label">
+                              {t.cityLabel}
+                              <input
+                                type="text"
+                                className="input-text"
+                                value={city}
+                                onChange={(e) => setCity(e.target.value)}
+                                maxLength={80}
+                                disabled={projectLimitReached}
+                              />
+                            </label>
+                            <label className="field-label">
+                              {t.floorsLabel}
+                              <input
+                                type="number"
+                                min="1"
+                                max="50"
+                                className="input-text"
+                                value={floors}
+                                onChange={(e) => setFloors(e.target.value)}
+                                disabled={projectLimitReached}
+                              />
+                            </label>
+                          </div>
+
+                          <div style={{ marginTop: 10 }}>
+                            <button
+                              type="button"
+                              className="btn-link"
+                              onClick={() => setShowOptionalProjectDetails((v) => !v)}
+                            >
+                              {showOptionalProjectDetails ? t.moreDetailsHideBtn : t.moreDetailsShowBtn}
+                            </button>
+                          </div>
+
+                          {showOptionalProjectDetails && (
+                            <>
+                              <label className="field-label">
+                                {t.uploadLocationLabel}
+                                <input
+                                  type="text"
+                                  className="input-text"
+                                  value={uploadLocation}
+                                  onChange={(e) => setUploadLocation(e.target.value)}
+                                  placeholder={t.uploadLocationPlaceholder}
+                                  maxLength={120}
+                                  disabled={projectLimitReached}
+                                />
+                              </label>
+                              <div className="field-grid">
+                                <label className="field-label">
+                                  {t.plotSizeLabel}
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="0.01"
+                                    className="input-text"
+                                    value={plotSizeSqM}
+                                    onChange={(e) => setPlotSizeSqM(e.target.value)}
+                                    disabled={projectLimitReached}
+                                  />
+                                </label>
+                                <label className="field-label">
+                                  {t.budgetLabel}
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    className="input-text"
+                                    value={budgetInr}
+                                    onChange={(e) => setBudgetInr(e.target.value)}
+                                    disabled={projectLimitReached}
+                                  />
+                                </label>
+                              </div>
+                              <label className="field-label">
+                                {t.familySizeLabel}
+                                <input
+                                  type="number"
+                                  min="1"
+                                  max="50"
+                                  className="input-text"
+                                  value={familySize}
+                                  onChange={(e) => setFamilySize(e.target.value)}
+                                  disabled={projectLimitReached}
+                                />
+                              </label>
+                              <label className="field-label">
+                                {t.builderNotesLabel}
+                                <textarea
+                                  className="textarea-text"
+                                  value={builderNotes}
+                                  onChange={(e) => setBuilderNotes(e.target.value)}
+                                  placeholder={t.builderNotesPlaceholder}
+                                  maxLength={2000}
+                                  disabled={projectLimitReached}
+                                />
+                              </label>
+                            </>
+                          )}
+
+                          <button
+                            type="submit"
+                            className="btn"
+                            disabled={busy || projectLimitReached}
+                            data-testid="create-project-btn"
+                          >
+                            {busy ? t.creatingBtn : t.createProjectBtn}
+                          </button>
+                        </form>
+                      </div>
+                    )}
+                  </section>
+                </div>
+
+                <div className="stack-col">
+                  <section className="card">
+                    <h2>{t.uploadHeading}</h2>
+                    {!activeProject && (
+                      <p className="muted" style={{ marginTop: 0 }}>
+                        {t.noActiveProject}
+                      </p>
+                    )}
+
+                    {!firebase?.configured && (
+                      <div className="warning-box" data-testid="local-preview-warning">
+                        {t.localPreviewWarning}
+                      </div>
+                    )}
+
+                    <div className="upload-dropzone" style={{ marginTop: 12 }}>
+                      <label className="field-label" style={{ marginTop: 0 }}>
+                        {t.uploadPrompt}
+                        <input
+                          type="file"
+                          accept="application/pdf,image/*"
+                          onChange={handlePlanFileUpload}
+                          disabled={busy || remainingPageSlots <= 0 || (Boolean(firebase?.configured) && !activeProject)}
+                          data-testid="plan-upload-input"
+                          style={{ display: 'block', marginTop: 8, width: '100%' }}
+                        />
+                      </label>
+                      <p className="muted" style={{ margin: '6px 0 0' }}>
+                        {t.uploadHelp}
+                      </p>
+                    </div>
+
+                    {remainingPageSlots <= 0 && (
+                      <div className="warning-box" data-testid="page-cap-banner">
+                        {t.pageCapReachedMsg}
+                      </div>
+                    )}
+                    {uploadProgress && (
+                      <div className="info-box" data-testid="upload-progress">
+                        {uploadProgress}
+                      </div>
+                    )}
+                    {uploadError && (
+                      <div className="error-box" data-testid="upload-error">
+                        {uploadError}
+                      </div>
+                    )}
+
+                    <div className="field-grid" style={{ marginTop: 14 }}>
+                      <label className="field-label" style={{ marginTop: 0 }}>
+                        {t.uploadLocationLabel}
+                        <input
+                          type="text"
+                          className="input-text"
+                          value={activeLocationEdit}
+                          onChange={(e) => setActiveLocationEdit(e.target.value)}
+                          placeholder={t.uploadLocationPlaceholder}
+                          maxLength={120}
+                        />
+                      </label>
+                      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+                        {supportsSpeechDictation() && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-inline"
+                            onClick={handleToggleDictation}
+                          >
+                            {dictating ? t.stopSpeakBtn : t.speakNoteBtn}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-inline"
+                          onClick={handleSaveNotesAndLocation}
+                          disabled={busy || !activeProject}
+                          data-testid="save-notes-btn"
+                        >
+                          {t.saveNotesBtn}
                         </button>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                    </div>
 
-              <div className="info-box">{t.nextStepNote}</div>
+                    <label className="field-label">
+                      {t.builderNotesLabel}
+                      <textarea
+                        className="textarea-text"
+                        value={activeNotesEdit}
+                        onChange={(e) => setActiveNotesEdit(e.target.value)}
+                        placeholder={t.builderNotesPlaceholder}
+                        maxLength={2000}
+                      />
+                    </label>
+
+                    {notesFeedback && <div className="success-box">{notesFeedback}</div>}
+
+                    <div style={{ marginTop: 16 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <strong>
+                          {t.savedPagesHeading} ({storageSummary.pageCount}/{storageSummary.maxPages})
+                        </strong>
+                      </div>
+
+                      {shownFiles.length === 0 ? (
+                        <p className="muted">{t.noPagesYet}</p>
+                      ) : (
+                        <div className="pages-grid" data-testid="uploaded-pages-grid">
+                          {shownFiles.map((file) => (
+                            <div key={file.fileId} className="page-card" data-testid="uploaded-page-card">
+                              <img
+                                className="page-thumb"
+                                src={file.dataUrl}
+                                alt={`Plan page ${file.pageNumber}`}
+                              />
+                              <div style={{ marginTop: 8, fontWeight: 600 }}>
+                                Page {file.pageNumber} ({file.widthPx}×{file.heightPx} px)
+                              </div>
+                              <button
+                                type="button"
+                                className="btn btn-secondary btn-inline"
+                                style={{ marginTop: 8, width: '100%' }}
+                                onClick={() => handleDeletePage(file.fileId)}
+                              >
+                                {t.deletePageBtn}
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="step-footer-nav">
+                      <span className="muted" style={{ fontSize: '0.86rem' }}>
+                        {t.stepNavLabels[1]}
+                      </span>
+                      <button
+                        type="button"
+                        className="btn btn-inline"
+                        onClick={() => setActiveStep(2)}
+                        data-testid="step-next-btn"
+                      >
+                        {t.stepNextBtn}
+                      </button>
+                    </div>
+                  </section>
+                </div>
+              </div>
             </section>
-
-            <section className="card">
-              <h2>{t.statusHeading}</h2>
-              <div className="status-row">
-                <span>{t.serverStatus}</span>
-                <span className={`badge ${serverOk ? 'badge-ok' : 'badge-warn'}`}>
-                  {serverOk ? t.ready : t.notSet}
-                </span>
-              </div>
-              <div className="status-row">
-                <span>{t.firebaseStatus}</span>
-                <span className={`badge ${firebase?.configured ? 'badge-ok' : 'badge-warn'}`}>
-                  {firebase?.configured ? `${t.ready} (${firebase.projectId})` : t.notSet}
-                </span>
-              </div>
-              <div className="status-row">
-                <span>{t.geminiKeyStatus}</span>
-                <span
-                  className={`badge ${geminiKeyConfigured ? 'badge-ok' : 'badge-warn'}`}
-                  data-testid="gemini-status-badge"
-                >
-                  {geminiKeyConfigured ? t.ready : t.notSet}
-                </span>
-              </div>
-
-              <h3 style={{ fontSize: '1rem', margin: '14px 0 6px' }}>{t.allowanceHeading}</h3>
-              <div className="status-row">
-                <span>{t.projectsUsedLabel}</span>
-                <strong>
-                  {projects.length} / {limits.maxProjects}
-                </strong>
-              </div>
-              <div className="status-row">
-                <span>{t.planReadingsTodayLabel}</span>
-                <strong>
-                  {counter.planReadingsUsed} / {limits.maxPlanReadingsPerDay}
-                </strong>
-              </div>
-              <div className="status-row">
-                <span>{t.voiceWalksTodayLabel}</span>
-                <strong>
-                  {counter.voiceWalksUsed} / {limits.maxVoiceWalksPerDay}
-                </strong>
-              </div>
-            </section>
-          </div>
-        </div>
-
-        <PlanConfirmPanel
-          t={t}
-          lang={lang}
-          files={shownFiles}
-          selectedModel={selectedModel}
-          onSelectModel={setSelectedModel}
-          readingBusy={readingBusy}
-          confirmBusy={confirmBusy}
-          readingsUsed={counter.planReadingsUsed}
-          maxReadingsPerDay={limits.maxPlanReadingsPerDay}
-          readError={readError}
-          confirmError={confirmError}
-          draftPlan={draftPlan}
-          draftConfirmed={draftConfirmed}
-          versions={versions}
-          onReadPlan={handleReadPlan}
-          onStartManualDraft={handleStartManualDraft}
-          onChangeDraft={handleChangeDraft}
-          onConfirmPlan={handleConfirmPlan}
-        />
-
-        <RuleCheckPanel
-          t={t}
-          lang={lang}
-          latestConfirmedVersion={versions[0] || null}
-          areaQuery={
-            activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
-          }
-          persistedFindings={persistedFindings}
-          siteStudy={siteStudy}
-          phrasingBusy={phrasingBusy}
-          findingsNoticeKind={findingsNoticeKind}
-          findingsAiUsed={findingsAiUsed}
-          onPolishFindings={handlePolishFindings}
-        />
-
-        <SiteStudyPanel
-          t={t}
-          lang={lang}
-          defaultCity={activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city}
-          study={siteStudy}
-          photos={sitePhotos}
-          maxPhotos={limits.maxPhotosPerProject}
-          canFetchAirToday={canFetchOpenMeteoToday(
-            counter,
-            activeProject?.projectId || 'local_preview',
-            limits.maxOpenMeteoLookupsPerProjectPerDay
           )}
-          voiceWalksUsed={counter.voiceWalksUsed}
-          maxVoiceWalksPerDay={limits.maxVoiceWalksPerDay}
-          busySave={siteStudyBusySave}
-          saveStatus={siteStudySaveStatus}
-          onAddPhoto={handleAddSitePhoto}
-          onRemovePhoto={handleRemoveSitePhoto}
-          onChangeStudy={(updater) => {
-            setSiteStudySaveStatus(null);
-            setSiteStudy(updater);
-          }}
-          onRecordAirLookup={handleRecordAirLookup}
-          onConsumeVoiceWalk={handleConsumeVoiceWalk}
-          onSaveStudy={handleSaveSiteStudy}
-        />
 
-        <FixesPanel
-          t={t}
-          lang={lang}
-          versions={versions}
-          areaQuery={
-            activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
-          }
-          siteLat={siteStudy?.location?.lat}
-          siteLng={siteStudy?.location?.lng}
-          rejectedProposalIds={rejectedProposalIds}
-          acceptedProposalIds={acceptedProposalIds}
-          lastRerunBanner={lastRerunBanner}
-          regressions={fixRegressions}
-          busyFix={fixBusy}
-          onAcceptProposal={handleAcceptProposal}
-          onRejectProposal={handleRejectProposal}
-          onUndoLastVersion={handleUndoLastVersion}
-        />
+          {/* STEP 2: Read Plan & Confirm Measurements */}
+          {activeStep === 2 && (
+            <section data-testid="workspace-step-2">
+              <PlanConfirmPanel
+                t={t}
+                lang={lang}
+                files={shownFiles}
+                selectedModel={selectedModel}
+                onSelectModel={setSelectedModel}
+                readingBusy={readingBusy}
+                confirmBusy={confirmBusy}
+                readingsUsed={counter.planReadingsUsed}
+                maxReadingsPerDay={limits.maxPlanReadingsPerDay}
+                readError={readError}
+                confirmError={confirmError}
+                draftPlan={draftPlan}
+                draftConfirmed={draftConfirmed}
+                versions={versions}
+                onReadPlan={handleReadPlan}
+                onStartManualDraft={handleStartManualDraft}
+                onChangeDraft={handleChangeDraft}
+                onConfirmPlan={handleConfirmPlan}
+              />
+              <div className="step-footer-nav">
+                <button
+                  type="button"
+                  className="btn btn-inline btn-secondary"
+                  onClick={() => setActiveStep(1)}
+                  data-testid="step-back-btn"
+                >
+                  {t.stepBackBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-inline"
+                  disabled={!hasConfirmedPlan}
+                  onClick={() => setActiveStep(3)}
+                  data-testid="step-next-btn"
+                >
+                  {t.stepNextBtn}
+                </button>
+              </div>
+            </section>
+          )}
 
-        <HouseViewer3D
-          t={t}
-          lang={lang}
-          versions={versions}
-          knowledgeDefaultFloorHeightM={
-            loadKnowledgeSetInBrowser(
-              activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
-            ).defaultFloorHeightM
-          }
-          lat={siteStudy?.location?.lat ?? 22.5726}
-          lng={siteStudy?.location?.lng ?? 88.3639}
-        />
+          {/* STEP 3: Building Checks & Builder Questions */}
+          {activeStep === 3 && (
+            <section data-testid="workspace-step-3">
+              <RuleCheckPanel
+                t={t}
+                lang={lang}
+                latestConfirmedVersion={versions[0] || null}
+                areaQuery={
+                  activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
+                }
+                persistedFindings={persistedFindings}
+                siteStudy={siteStudy}
+                phrasingBusy={phrasingBusy}
+                findingsNoticeKind={findingsNoticeKind}
+                findingsAiUsed={findingsAiUsed}
+                onPolishFindings={handlePolishFindings}
+              />
+              <div className="step-footer-nav">
+                <button
+                  type="button"
+                  className="btn btn-inline btn-secondary"
+                  onClick={() => setActiveStep(2)}
+                  data-testid="step-back-btn"
+                >
+                  {t.stepBackBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-inline"
+                  onClick={() => setActiveStep(4)}
+                  data-testid="step-next-btn"
+                >
+                  {t.stepNextBtn}
+                </button>
+              </div>
+            </section>
+          )}
 
-        <ShareAndDeletePanel
-          t={t}
-          lang={lang}
-          latestConfirmedVersion={versions[0] || null}
-          activeSharePacket={activeSharePacket}
-          shareBusy={shareBusy}
-          deleteBusy={deleteBusy}
-          deleteProgressMsg={deleteProgressMsg}
-          deleteDoneMsg={deleteDoneMsg}
-          onCreateShare={handleCreateShare}
-          onToggleShareActive={handleToggleShareActive}
-          onDeleteAllMyData={handleDeleteAllMyData}
-        />
-        </>
+          {/* STEP 4: Site Study, Voice Walk & Sunlight */}
+          {activeStep === 4 && (
+            <section data-testid="workspace-step-4">
+              <SiteStudyPanel
+                t={t}
+                lang={lang}
+                defaultCity={activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city}
+                study={siteStudy}
+                photos={sitePhotos}
+                maxPhotos={limits.maxPhotosPerProject}
+                canFetchAirToday={canFetchOpenMeteoToday(
+                  counter,
+                  activeProject?.projectId || 'local_preview',
+                  limits.maxOpenMeteoLookupsPerProjectPerDay
+                )}
+                voiceWalksUsed={counter.voiceWalksUsed}
+                maxVoiceWalksPerDay={limits.maxVoiceWalksPerDay}
+                busySave={siteStudyBusySave}
+                saveStatus={siteStudySaveStatus}
+                onAddPhoto={handleAddSitePhoto}
+                onRemovePhoto={handleRemoveSitePhoto}
+                onChangeStudy={(updater) => {
+                  setSiteStudySaveStatus(null);
+                  setSiteStudy(updater);
+                }}
+                onRecordAirLookup={handleRecordAirLookup}
+                onConsumeVoiceWalk={handleConsumeVoiceWalk}
+                onSaveStudy={handleSaveSiteStudy}
+              />
+              <div className="step-footer-nav">
+                <button
+                  type="button"
+                  className="btn btn-inline btn-secondary"
+                  onClick={() => setActiveStep(hasConfirmedPlan ? 3 : 2)}
+                  data-testid="step-back-btn"
+                >
+                  {t.stepBackBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-inline"
+                  disabled={!hasConfirmedPlan}
+                  onClick={() => setActiveStep(5)}
+                  data-testid="step-next-btn"
+                >
+                  {t.stepNextBtn}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* STEP 5: Suggested Fixes & Immutable Versions */}
+          {activeStep === 5 && (
+            <section data-testid="workspace-step-5">
+              <FixesPanel
+                t={t}
+                lang={lang}
+                versions={versions}
+                areaQuery={
+                  activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
+                }
+                siteLat={siteStudy?.location?.lat}
+                siteLng={siteStudy?.location?.lng}
+                rejectedProposalIds={rejectedProposalIds}
+                acceptedProposalIds={acceptedProposalIds}
+                lastRerunBanner={lastRerunBanner}
+                regressions={fixRegressions}
+                busyFix={fixBusy}
+                onAcceptProposal={handleAcceptProposal}
+                onRejectProposal={handleRejectProposal}
+                onUndoLastVersion={handleUndoLastVersion}
+              />
+              <div className="step-footer-nav">
+                <button
+                  type="button"
+                  className="btn btn-inline btn-secondary"
+                  onClick={() => setActiveStep(4)}
+                  data-testid="step-back-btn"
+                >
+                  {t.stepBackBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-inline"
+                  onClick={() => setActiveStep(6)}
+                  data-testid="step-next-btn"
+                >
+                  {t.stepNextBtn}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* STEP 6: 3D House Studio, Share Report & Privacy */}
+          {activeStep === 6 && (
+            <section data-testid="workspace-step-6">
+              <div className="stack-col">
+                <HouseViewer3D
+                  t={t}
+                  lang={lang}
+                  versions={versions}
+                  knowledgeDefaultFloorHeightM={
+                    loadKnowledgeSetInBrowser(
+                      activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
+                    ).defaultFloorHeightM
+                  }
+                  lat={siteStudy?.location?.lat ?? 22.5726}
+                  lng={siteStudy?.location?.lng ?? 88.3639}
+                />
+
+                <ShareAndDeletePanel
+                  t={t}
+                  lang={lang}
+                  latestConfirmedVersion={versions[0] || null}
+                  activeSharePacket={activeSharePacket}
+                  shareBusy={shareBusy}
+                  deleteBusy={deleteBusy}
+                  deleteProgressMsg={deleteProgressMsg}
+                  deleteDoneMsg={deleteDoneMsg}
+                  onCreateShare={handleCreateShare}
+                  onToggleShareActive={handleToggleShareActive}
+                  onDeleteAllMyData={handleDeleteAllMyData}
+                />
+              </div>
+
+              <div className="step-footer-nav">
+                <button
+                  type="button"
+                  className="btn btn-inline btn-secondary"
+                  onClick={() => setActiveStep(hasConfirmedPlan ? 5 : 1)}
+                  data-testid="step-back-btn"
+                >
+                  {t.stepBackBtn}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-inline btn-secondary"
+                  onClick={() => setActiveStep(1)}
+                  data-testid="back-to-projects-btn"
+                >
+                  {t.stepStartNewBtn}
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
       )}
     </main>
   );

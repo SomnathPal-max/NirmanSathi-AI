@@ -249,6 +249,28 @@ export interface Copy {
   shareLoadingMsg: string;
   shareUnavailableTitle: string;
   shareUnavailableBody: string;
+  // Professional UI: Front Hero, How It Works & Step-by-Step Navigation
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  howItWorksHeading: string;
+  howItWorksSteps: string[];
+  labelsGuideHeading: string;
+  labelMustFixDesc: string;
+  labelAskEngineerDesc: string;
+  labelLooksFineDesc: string;
+  statusLimitsBtn: string;
+  closeBtn: string;
+  moreDetailsShowBtn: string;
+  moreDetailsHideBtn: string;
+  activeProjectChipPrefix: string;
+  stepNavLabels: [string, string, string, string, string, string];
+  stepUnlockHint: string;
+  stepBackBtn: string;
+  stepNextBtn: string;
+  stepStartNewBtn: string;
+  siteTabPhotos: string;
+  siteTabVoice: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -327,8 +349,8 @@ export const COPY: Record<Lang, Copy> = {
     draftUnconfirmedBanner:
       'Unconfirmed AI draft — check low-confidence & missing numbers first. Nothing runs until you confirm.',
     confirmedVersionBanner: 'Owner-confirmed version saved. Checks can only use confirmed numbers.',
-    checksLockedNote: 'Rule checks (Step 5) stay locked until you review and press Confirm below.',
-    checksUnlockedNote: 'Confirmed measurements are saved as an immutable version ready for Step 5 checks.',
+    checksLockedNote: 'Findings, fixes, and 3D stay locked until you review and press Confirm below.',
+    checksUnlockedNote: 'Confirmed measurements are saved as an immutable version ready for checks, fixes, and 3D.',
     checkFirstHeading: 'Check these uncertain or unread items first',
     allClearAttentionNote: 'No low-confidence or unread items flagged — please still double-check your dimensions in metres.',
     northHeading: 'North Direction',
@@ -516,7 +538,41 @@ export const COPY: Record<Lang, Copy> = {
     shareLoadingMsg: 'Loading shared report...',
     shareUnavailableTitle: 'Share link unavailable',
     shareUnavailableBody:
-      'This share link has been turned off by the owner, deleted, or never existed.'
+      'This share link has been turned off by the owner, deleted, or never existed.',
+    heroEyebrow: 'Independent Homebuyer Plan Review',
+    heroTitle: 'Get a calm, sourced second opinion on your house plan before bricks are laid',
+    heroSubtitle:
+      'Upload your builder drawing, check and confirm every dimension yourself, verify written municipal rules, inspect plot sunlight in 3D, and save sharper questions for your builder and engineer.',
+    howItWorksHeading: 'How NirmanSathi works',
+    howItWorksSteps: [
+      '1. Project & plan upload — Start a project and add up to 6 PDF or photo plan pages shrunk privately inside your browser.',
+      '2. Review & confirm measurements — AI reads rooms, doors, windows, and stairs; nothing runs until you verify each dimension in metres.',
+      '3. Check rules, plot light & fixes — Run deterministic building checks citing municipal clauses, add site photos and sunlight/air hints, and test fixes as new saved versions.',
+      '4. Inspect 3D & share privately — Explore rooms and daily shadows in interactive 3D, record a preview walkthrough, or share a revocable read-only report link.'
+    ],
+    labelsGuideHeading: 'What each second-opinion label means',
+    labelMustFixDesc: 'Confirmed measurements fall below written rule thresholds — ask your builder to adjust.',
+    labelAskEngineerDesc: 'Missing numbers or structural items — confirm directly with your licensed engineer.',
+    labelLooksFineDesc: 'Meets the written rule values stored for your selected municipality.',
+    statusLimitsBtn: 'Service & Free Limits',
+    closeBtn: 'Close',
+    moreDetailsShowBtn: 'Add optional project details (plot size, budget, family size, builder notes)',
+    moreDetailsHideBtn: 'Hide optional project details',
+    activeProjectChipPrefix: 'Project',
+    stepNavLabels: [
+      '1. Project & Plan',
+      '2. Read & Confirm',
+      '3. Findings',
+      '4. Site & Sunlight',
+      '5. Fixes & Versions',
+      '6. 3D & Share'
+    ],
+    stepUnlockHint: 'Confirm your plan measurements in Step 2 first to unlock findings, fixes, and 3D.',
+    stepBackBtn: '<- Back',
+    stepNextBtn: 'Continue to next step ->',
+    stepStartNewBtn: 'Back to Projects',
+    siteTabPhotos: 'Plot Photos, Questions & Sunlight',
+    siteTabVoice: 'Live Voice & Camera Walk'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -593,8 +649,8 @@ export const COPY: Record<Lang, Copy> = {
     draftUnconfirmedBanner:
       'अपुष्ट AI ड्राफ़्ट — पहले कम-भरोसे और छूटे हुए नंबर जाँचें। आपकी पुष्टि से पहले कोई जाँच नहीं चलेगी।',
     confirmedVersionBanner: 'मालिक द्वारा पुष्ट संस्करण सहेजा गया। आगे केवल पुष्ट माप ही उपयोग होंगे।',
-    checksLockedNote: 'नियम जाँच (चरण 5) तब तक बंद रहती है जब तक आप नीचे पुष्टि नहीं करते।',
-    checksUnlockedNote: 'पुष्ट माप एक अपरिवर्तनीय संस्करण के रूप में सहेजे गए हैं और चरण 5 के लिए तैयार हैं।',
+    checksLockedNote: 'नीचे पुष्टि करने तक नतीजे, सुधार और 3D बंद रहेंगे।',
+    checksUnlockedNote: 'पुष्ट माप सहेजे जा चुके हैं और जाँच, सुधार व 3D के लिए तैयार हैं।',
     checkFirstHeading: 'पहले इन अस्पष्ट या न पढ़े गए बिंदुओं को जाँचें',
     allClearAttentionNote: 'कोई कम-भरोसे वाला बिंदु नहीं मिला — फिर भी मीटर (m) में सभी माप जाँच लें।',
     northHeading: 'उत्तर दिशा (North)',
@@ -781,7 +837,41 @@ export const COPY: Record<Lang, Copy> = {
     shareLoadingMsg: 'साझा की गई रिपोर्ट लोड हो रही है...',
     shareUnavailableTitle: 'शेयर लिंक उपलब्ध नहीं है',
     shareUnavailableBody:
-      'यह शेयर लिंक मालिक द्वारा बंद कर दिया गया है, हटाया जा चुका है, या मौजूद ही नहीं था।'
+      'यह शेयर लिंक मालिक द्वारा बंद कर दिया गया है, हटाया जा चुका है, या मौजूद ही नहीं था।',
+    heroEyebrow: 'घर-खरीदारों के लिए स्वतंत्र नक़्शा समीक्षा',
+    heroTitle: 'नींव रखने से पहले अपने घर के नक़्शे पर स्पष्ट, नियम-आधारित दूसरी राय पाएँ',
+    heroSubtitle:
+      'ठेकेदार का नक़्शा अपलोड करें, हर कमरे का माप स्वयं जाँचें और पुष्ट करें, स्थानीय नियम देखें, 3D में धूप समझें और बेहतर सवाल तैयार करें।',
+    howItWorksHeading: 'निर्माणसाथी कैसे काम करता है',
+    howItWorksSteps: [
+      '1. प्रोजेक्ट और नक़्शा अपलोड — नया प्रोजेक्ट शुरू करें और ब्राउज़र में छोटे किए गए अधिकतम 6 PDF या फ़ोटो पन्ने जोड़ें।',
+      '2. माप देखें और पुष्टि करें — AI कमरे, दरवाज़े, खिड़कियाँ और सीढ़ियाँ पढ़ता है; आपकी पुष्टि के बिना कोई जाँच नहीं चलती।',
+      '3. नियम जाँच, साइट और सुधार — नियम धाराओं सहित रिपोर्ट देखें, ज़मीन की फ़ोटो/धूप संकेत जोड़ें और सुधार के नए वर्ज़न आज़माएँ।',
+      '4. 3D दृश्य देखें और लिंक साझा करें — 3D मॉडल में दिन भर की परछाइयाँ देखें, प्रीव्यू वॉकथ्रू रिकॉर्ड करें या बंद किया जा सकने वाला शेयर लिंक भेजें।'
+    ],
+    labelsGuideHeading: 'हर परिणाम लेबल का मतलब',
+    labelMustFixDesc: 'पुष्ट माप लिखित नियम से कम हैं — ठेकेदार से बदलाव के लिए पूछें।',
+    labelAskEngineerDesc: 'छूटे हुए नंबर या ढाँचे का काम — सीधे अपने लाइसेंस प्राप्त इंजीनियर से पूछें।',
+    labelLooksFineDesc: 'चुने गए नगर निगम के सहेजे गए नियम मानकों के अनुरूप दिखता है।',
+    statusLimitsBtn: 'सेवा स्थिति और सीमाएँ',
+    closeBtn: 'बंद करें',
+    moreDetailsShowBtn: 'वैकल्पिक विवरण जोड़ें (प्लॉट माप, बजट, परिवार, बिल्डर नोट्स)',
+    moreDetailsHideBtn: 'वैकल्पिक विवरण छिपाएँ',
+    activeProjectChipPrefix: 'प्रोजेक्ट',
+    stepNavLabels: [
+      '1. प्रोजेक्ट और नक़्शा',
+      '2. पठन और पुष्टि',
+      '3. जाँच नतीजे',
+      '4. साइट और धूप',
+      '5. सुधार और वर्ज़न',
+      '6. 3D और शेयर'
+    ],
+    stepUnlockHint: 'नतीजे, सुधार और 3D खोलने के लिए पहले चरण 2 में माप की पुष्टि करें।',
+    stepBackBtn: '<- पीछे',
+    stepNextBtn: 'अगले चरण पर जाएँ ->',
+    stepStartNewBtn: 'प्रोजेक्ट सूची पर लौटें',
+    siteTabPhotos: 'प्लॉट फ़ोटो, सवाल और धूप',
+    siteTabVoice: 'लाइव वॉइस और कैमरा वॉक'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -858,8 +948,8 @@ export const COPY: Record<Lang, Copy> = {
     draftUnconfirmedBanner:
       'অনিশ্চিত AI খসড়া — আগে কম-আস্থার ও না-পড়া মাপগুলো যাচাই করুন। আপনি নিশ্চিত না করা পর্যন্ত কোনো যাচাই চলবে না।',
     confirmedVersionBanner: 'মালিক নিশ্চিতকৃত সংস্করণ সংরক্ষিত হয়েছে। পরের সব যাচাই কেবল নিশ্চিত মাপ ব্যবহার করবে।',
-    checksLockedNote: 'নিচে নিশ্চিত না করা পর্যন্ত নিয়ম যাচাই (ধাপ ৫) বন্ধ থাকবে।',
-    checksUnlockedNote: 'নিশ্চিত করা মাপ অপরিবর্তনীয় সংস্করণ হিসেবে সংরক্ষিত হয়েছে এবং ধাপ ৫-এর জন্য প্রস্তুত।',
+    checksLockedNote: 'নিচে নিশ্চিত না করা পর্যন্ত ফলাফল, সংশোধন ও 3D বন্ধ থাকবে।',
+    checksUnlockedNote: 'নিশ্চিত করা মাপ সংরক্ষিত হয়েছে এবং যাচাই, সংশোধন ও 3D-এর জন্য প্রস্তুত।',
     checkFirstHeading: 'আগে এই অস্পষ্ট বা না-পড়া বিষয়গুলো দেখুন',
     allClearAttentionNote: 'কোনো কম-আস্থার বিষয় নেই — তবুও মিটারে (m) মাপগুলো দেখে নিন।',
     northHeading: 'উত্তর দিক (North)',
@@ -1046,6 +1136,40 @@ export const COPY: Record<Lang, Copy> = {
     shareLoadingMsg: 'শেয়ার করা রিপোর্ট লোড হচ্ছে...',
     shareUnavailableTitle: 'শেয়ার লিঙ্ক পাওয়া যাচ্ছে না',
     shareUnavailableBody:
-      'এই শেয়ার লিঙ্কটি মালিক বন্ধ করেছেন, মুছে ফেলেছেন, অথবা এটি কখনোই ছিল না।'
+      'এই শেয়ার লিঙ্কটি মালিক বন্ধ করেছেন, মুছে ফেলেছেন, অথবা এটি কখনোই ছিল না।',
+    heroEyebrow: 'বাড়ি-ক্রেতাদের জন্য নিরপেক্ষ নকশা পর্যালোচনা',
+    heroTitle: 'ইঁট গাঁথার আগেই আপনার বাড়ির নকশার ওপর স্পষ্ট, নিয়ম-ভিত্তিক দ্বিতীয় মতামত নিন',
+    heroSubtitle:
+      'ঠিকাদারের দেওয়া নকশা আপলোড করুন, প্রতিটি ঘরের মাপ নিজে যাচাই ও নিশ্চিত করুন, স্থানীয় নিয়ম দেখুন, 3D-তে রোদ-ছায়া বুঝুন এবং সঠিক প্রশ্ন তৈরি রাখুন।',
+    howItWorksHeading: 'নির্মাণসাথী কীভাবে কাজ করে',
+    howItWorksSteps: [
+      '১. প্রজেক্ট ও নকশা আপলোড — একটি প্রজেক্ট শুরু করুন এবং ব্রাউজারেই ছোট করে সর্বোচ্চ ৬টি PDF বা ছবির পাতা যোগ করুন।',
+      '২. মাপ দেখে নিশ্চিত করুন — AI ঘর, দরজা, জানালা ও সিঁড়ি পড়ে দেয়; আপনার নিশ্চিত করা ছাড়া কোনো যাচাই চলে না।',
+      '৩. নিয়ম যাচাই, সাইট ও সংশোধন — পৌরসভার ধারা উল্লেখসহ ফলাফল দেখুন, জমির ছবি ও রোদ/বাতাসের ইঙ্গিত যোগ করুন এবং সংশোধিত ভার্সন দেখুন।',
+      '৪. 3D দৃশ্য দেখুন ও লিঙ্ক শেয়ার করুন — 3D মডেলে দিনের ছায়া পরীক্ষা করুন, প্রিভিউ ওয়াকথ্রু রেকর্ড করুন বা যেকোনো সময় বন্ধ করার মতো শেয়ার লিঙ্ক পাঠান।'
+    ],
+    labelsGuideHeading: 'প্রতিটি ফলাফল লেবেলের অর্থ',
+    labelMustFixDesc: 'নিশ্চিত করা মাপ লিখিত নিয়মের চেয়ে কম — ঠিকাদারের সাথে বদল নিয়ে কথা বলুন।',
+    labelAskEngineerDesc: 'বাদ পড়া সংখ্যা বা কাঠামোর অংশ — সরাসরি লাইসেন্সপ্রাপ্ত ইঞ্জিনিয়ারের সাথে যাচাই করুন।',
+    labelLooksFineDesc: 'আপনার বাছাই করা পৌরসভার সংরক্ষিত লিখিত নিয়মের মানের মধ্যে রয়েছে।',
+    statusLimitsBtn: 'সার্ভার অবস্থা ও সীমা',
+    closeBtn: 'বন্ধ করুন',
+    moreDetailsShowBtn: 'ঐচ্ছিক তথ্য যোগ করুন (জমির মাপ, বাজেট, পরিবার, নোট)',
+    moreDetailsHideBtn: 'ঐচ্ছিক তথ্য লুকান',
+    activeProjectChipPrefix: 'প্রজেক্ট',
+    stepNavLabels: [
+      '১. প্রজেক্ট ও নকশা',
+      '২. পঠন ও নিশ্চিতকরণ',
+      '৩. যাচাই ফলাফল',
+      '৪. জমি ও সূর্য',
+      '৫. সংশোধন ও ভার্সন',
+      '৬. 3D ও শেয়ার'
+    ],
+    stepUnlockHint: 'ফলাফল, সংশোধন এবং 3D খুলতে আগে ধাপ ২-এ মাপ নিশ্চিত করুন।',
+    stepBackBtn: '<- পেছনে',
+    stepNextBtn: 'পরবর্তী ধাপে যান ->',
+    stepStartNewBtn: 'প্রজেক্ট তালিকায় ফিরুন',
+    siteTabPhotos: 'জমির ছবি, প্রশ্ন ও সূর্যপথ',
+    siteTabVoice: 'লাইভ ভয়েস ও ক্যামেরা ওয়াক'
   }
 };

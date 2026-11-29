@@ -107,6 +107,10 @@ async function main() {
     const pageCapText = await page.getByTestId('page-cap-banner').innerText();
     const uploadDisabledAtCap = await uploadInput.isDisabled();
 
+    // Advance to Step 2 (Read & Confirm)
+    await page.getByTestId('step-next-btn').click();
+    await page.getByTestId('workspace-step-2').waitFor({ state: 'visible' });
+
     // 3. Push Gemini Rate Limit (429 GEMINI_BUSY) & Gemini Daily Quota (GEMINI_DAILY) -> clear messages + retry btn
     let readMockMode = 'busy';
     await page.route('**/api/read-plan/jobs', async (route) => {
@@ -145,6 +149,10 @@ async function main() {
     );
     const dailyErrText = await page.getByTestId('read-plan-error').innerText();
     await page.unroute('**/api/read-plan/jobs');
+
+    // Jump to Step 4 (Site & Sunlight)
+    await page.getByTestId('stepper-tab-4').click();
+    await page.getByTestId('workspace-step-4').waitFor({ state: 'visible' });
 
     // 4. Push Site Photos cap (8/8) & Open-Meteo 502 + 1/day cap
     const photoInput = page.getByTestId('site-photo-file-input');
@@ -209,6 +217,7 @@ async function main() {
         body: JSON.stringify({ ok: false, errorCode: 'VOICE_BUSY', message: 'Voice busy' })
       });
     });
+    await page.getByTestId('site-subtab-voice').click();
     await page.getByTestId('start-voice-walk-btn').click();
     await page.getByTestId('voice-fallback-banner').waitFor({ state: 'visible' });
     const voiceFallbackText = await page.getByTestId('voice-fallback-banner').innerText();

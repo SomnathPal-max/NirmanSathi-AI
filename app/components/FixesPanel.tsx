@@ -57,6 +57,8 @@ export function FixesPanel({
 
   const [compareBaseId, setCompareBaseId] = useState<string>('');
   const [compareTargetId, setCompareTargetId] = useState<string>('');
+  const [showVersionHistory, setShowVersionHistory] = useState<boolean | null>(null);
+  const isHistoryOpen = showVersionHistory === null ? versions.length >= 2 : showVersionHistory;
 
   useEffect(() => {
     setPhrasedMap({});
@@ -288,15 +290,27 @@ export function FixesPanel({
           {/* Immutable Version History & Side-by-Side Comparison */}
           <div className="item-editor-card" style={{ marginTop: 16, background: '#fff' }} data-testid="version-compare-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <strong>
-                {t.compareVersionsHeading} ({versions.length})
-              </strong>
-              <span className="muted" style={{ fontSize: '0.84rem' }}>
-                {t.originalKeptNote}
-              </span>
+              <div>
+                <strong>
+                  {t.compareVersionsHeading} ({versions.length})
+                </strong>
+                <div className="muted" style={{ fontSize: '0.84rem' }}>
+                  {t.originalKeptNote}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-inline btn-secondary"
+                onClick={() => setShowVersionHistory(!isHistoryOpen)}
+                data-testid="toggle-version-history-btn"
+              >
+                {isHistoryOpen ? t.closeBtn : `${t.compareVersionsHeading} (${versions.length})`}
+              </button>
             </div>
 
-            <div style={{ marginTop: 10 }}>
+            {isHistoryOpen && (
+              <>
+                <div style={{ marginTop: 10 }}>
               {versions.map((v) => (
                 <div key={v.versionId} className="version-row" data-testid="fix-version-history-row">
                   <div>
@@ -380,6 +394,8 @@ export function FixesPanel({
                   </div>
                 )}
               </div>
+            )}
+              </>
             )}
           </div>
         </>

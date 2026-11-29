@@ -93,6 +93,7 @@ export function SiteStudyPanel({
   onSaveStudy
 }: SiteStudyPanelProps) {
   const [selectedSlot, setSelectedSlot] = useState<SitePhotoSlot>('west_side');
+  const [siteSubTab, setSiteSubTab] = useState<'photos' | 'voice'>('photos');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoHintsBusy, setPhotoHintsBusy] = useState(false);
@@ -132,6 +133,7 @@ export function SiteStudyPanel({
   };
 
   const handleSwitchToTypedAtStep = (stepId: LiveWalkStepId, reason: string) => {
+    setSiteSubTab('photos');
     setCurrentVoiceStepId(stepId);
     setVoiceFallbackBanner({ stepId, reason });
     const stepDef = getLiveWalkStep(stepId);
@@ -418,22 +420,47 @@ export function SiteStudyPanel({
         </div>
       )}
 
-      <VoiceWalkPanel
-        t={t}
-        lang={lang}
-        voiceWalksUsed={voiceWalksUsed}
-        maxVoiceWalksPerDay={maxVoiceWalksPerDay}
-        voiceNotes={study.voiceNotes}
-        currentStepId={currentVoiceStepId}
-        completedSteps={completedVoiceSteps}
-        onSelectStep={setCurrentVoiceStepId}
-        onMarkStepDone={handleMarkVoiceStepDone}
-        onSaveVoiceNote={handleSaveVoiceNote}
-        onRemoveVoiceNote={handleRemoveVoiceNote}
-        onSnapSlotPhoto={onAddPhoto}
-        onConsumeVoiceWalk={onConsumeVoiceWalk}
-        onSwitchToTypedAtStep={handleSwitchToTypedAtStep}
-      />
+      <div className="subtab-bar" style={{ marginTop: 14 }} role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={siteSubTab === 'photos'}
+          className={`subtab-btn ${siteSubTab === 'photos' ? 'active' : ''}`}
+          onClick={() => setSiteSubTab('photos')}
+          data-testid="site-subtab-photos"
+        >
+          {t.siteTabPhotos} ({photos.length}/{maxPhotos})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={siteSubTab === 'voice'}
+          className={`subtab-btn ${siteSubTab === 'voice' ? 'active' : ''}`}
+          onClick={() => setSiteSubTab('voice')}
+          data-testid="site-subtab-voice"
+        >
+          {t.siteTabVoice} ({voiceWalksUsed}/{maxVoiceWalksPerDay})
+        </button>
+      </div>
+
+      {siteSubTab === 'voice' && (
+        <VoiceWalkPanel
+          t={t}
+          lang={lang}
+          voiceWalksUsed={voiceWalksUsed}
+          maxVoiceWalksPerDay={maxVoiceWalksPerDay}
+          voiceNotes={study.voiceNotes}
+          currentStepId={currentVoiceStepId}
+          completedSteps={completedVoiceSteps}
+          onSelectStep={setCurrentVoiceStepId}
+          onMarkStepDone={handleMarkVoiceStepDone}
+          onSaveVoiceNote={handleSaveVoiceNote}
+          onRemoveVoiceNote={handleRemoveVoiceNote}
+          onSnapSlotPhoto={onAddPhoto}
+          onConsumeVoiceWalk={onConsumeVoiceWalk}
+          onSwitchToTypedAtStep={handleSwitchToTypedAtStep}
+        />
+      )}
 
       {voiceFallbackBanner && (
         <div className="warning-box" data-testid="voice-fallback-banner">
@@ -445,6 +472,7 @@ export function SiteStudyPanel({
         </div>
       )}
 
+      {siteSubTab === 'photos' && (
       <div className="site-study-grid">
         {/* Left Column: Site Photos + 3 Quick Questions + Extra Environment Notes */}
         <div>
@@ -844,6 +872,7 @@ export function SiteStudyPanel({
           </div>
         </div>
       </div>
+      )}
     </section>
   );
 }

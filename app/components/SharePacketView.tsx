@@ -78,9 +78,14 @@ export function SharePacketView({ token, initialLang }: SharePacketViewProps) {
   return (
     <main className="laptop-shell" data-testid="public-share-shell">
       <header className="top-bar">
-        <div>
-          <h1 className="brand">{t.title}</h1>
-          <div className="muted">{t.shareReadOnlySubtitle}</div>
+        <div className="brand-wrap">
+          <span className="brand-mark" aria-hidden="true">
+            NS
+          </span>
+          <div>
+            <h1 className="brand">{t.title}</h1>
+            <div className="brand-tagline">{t.shareReadOnlySubtitle}</div>
+          </div>
         </div>
         <div className="top-controls">
           <a href="/" className="btn-link">
