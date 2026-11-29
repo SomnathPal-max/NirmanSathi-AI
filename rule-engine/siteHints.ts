@@ -116,6 +116,16 @@ export function buildSiteHintsList(study: SiteStudy, lang: Lang): string[] {
     }
   }
 
+  for (const vn of study.voiceNotes || []) {
+    const cleanVn = String(vn || '').trim();
+    if (cleanVn) {
+      const formatted = `${prefix} ${cleanVn}`;
+      if (!hints.includes(formatted)) {
+        hints.push(formatted);
+      }
+    }
+  }
+
   return hints;
 }
 

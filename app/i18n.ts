@@ -171,6 +171,22 @@ export interface Copy {
   savingSiteStudyBtn: string;
   siteStudySavedMsg: string;
   siteHintsHeading: string;
+  // Step 8: Live voice walk (Gemini Live + instant typed fallback)
+  voiceWalkHeading: string;
+  voiceWalkIntro: string;
+  voiceWalkQuotaLabel: string;
+  startVoiceWalkBtn: string;
+  connectingVoiceWalkBtn: string;
+  stopVoiceWalkBtn: string;
+  switchToTypedBtn: string;
+  voiceNextStepBtn: string;
+  voiceSnapPhotoBtn: string;
+  voiceRetakeBanner: string;
+  voiceReconnectingMsg: string;
+  voiceSaveNoteBtn: string;
+  voiceNotesHeading: string;
+  voiceFallbackPrefix: string;
+  voiceCapReachedMsg: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -355,7 +371,23 @@ export const COPY: Record<Lang, Copy> = {
     saveSiteStudyBtn: 'Save site study & apply hints to findings',
     savingSiteStudyBtn: 'Saving site study...',
     siteStudySavedMsg: 'Site study saved and applied to findings as hints from your photos and answers.',
-    siteHintsHeading: 'Hints from your photos and answers'
+    siteHintsHeading: 'Hints from your photos and answers',
+    voiceWalkHeading: 'Live Voice Walk (Gemini Live — EN / HI / BN)',
+    voiceWalkIntro:
+      'Walk around your plot with voice & camera one step at a time (~2 min video chunks reconnect automatically). Key stays on server.',
+    voiceWalkQuotaLabel: 'Voice walks today',
+    startVoiceWalkBtn: 'Start live voice walk',
+    connectingVoiceWalkBtn: 'Connecting live voice...',
+    stopVoiceWalkBtn: 'Pause / stop voice walk',
+    switchToTypedBtn: 'Switch to typed form at this step',
+    voiceNextStepBtn: 'Next step',
+    voiceSnapPhotoBtn: 'Snap photo for this step',
+    voiceRetakeBanner: 'AI asked for a clearer retake (blurry or dark frame). Hold steady and point cleanly.',
+    voiceReconnectingMsg: 'Reconnecting live walk smoothly from unfinished step...',
+    voiceSaveNoteBtn: 'Save latest reply as note',
+    voiceNotesHeading: 'Voice walk notes saved',
+    voiceFallbackPrefix: 'Switched to typed form at step',
+    voiceCapReachedMsg: "Today's free voice walk limit (3 per day) is reached — switched to the typed form at this exact step."
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -537,7 +569,23 @@ export const COPY: Record<Lang, Copy> = {
     saveSiteStudyBtn: 'साइट अध्ययन सहेजें और नतीजों में संकेत जोड़ें',
     savingSiteStudyBtn: 'साइट अध्ययन सहेजा जा रहा है...',
     siteStudySavedMsg: 'साइट अध्ययन सहेजा गया और आपके फ़ोटो व उत्तरों से संकेत के रूप में नतीजों में जुड़ गया।',
-    siteHintsHeading: 'आपके फ़ोटो और उत्तरों से संकेत'
+    siteHintsHeading: 'आपके फ़ोटो और उत्तरों से संकेत',
+    voiceWalkHeading: 'लाइव वॉइस वॉक (Gemini Live — EN / HI / BN)',
+    voiceWalkIntro:
+      'आवाज़ और कैमरे से एक-एक दिशा का जायज़ा लें (~2 मिनट के वीडियो हिस्से अपने-आप फिर जुड़ते हैं)। AI कुंजी हमेशा सर्वर पर रहती है।',
+    voiceWalkQuotaLabel: 'आज की वॉइस वॉक',
+    startVoiceWalkBtn: 'लाइव वॉइस वॉक शुरू करें',
+    connectingVoiceWalkBtn: 'लाइव आवाज़ जुड़ रही है...',
+    stopVoiceWalkBtn: 'वॉइस वॉक रोकें',
+    switchToTypedBtn: 'यहीं टाइप फ़ॉर्म पर जाएँ',
+    voiceNextStepBtn: 'अगला चरण',
+    voiceSnapPhotoBtn: 'इस हिस्से की फ़ोटो लें',
+    voiceRetakeBanner: 'AI ने धुंधले या अँधेरे फ़ोटो के कारण फिर से दिखाने को कहा है। कैमरा स्थिर रखें।',
+    voiceReconnectingMsg: 'अधूरे चरण से लाइव वॉक फिर जुड़ रही है...',
+    voiceSaveNoteBtn: 'अंतिम जवाब नोट में सहेजें',
+    voiceNotesHeading: 'सहेजे गए वॉइस वॉक नोट्स',
+    voiceFallbackPrefix: 'इस चरण पर टाइप फ़ॉर्म खोला गया:',
+    voiceCapReachedMsg: 'आज की मुफ़्त वॉइस वॉक सीमा (प्रतिदिन 3) पूरी हो गई — यहीं इसी चरण पर टाइप फ़ॉर्म खोला गया है।'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -719,6 +767,22 @@ export const COPY: Record<Lang, Copy> = {
     saveSiteStudyBtn: 'সাইট তথ্য সংরক্ষণ করুন ও ফলাফলে ইঙ্গিত যোগ করুন',
     savingSiteStudyBtn: 'সাইট তথ্য সংরক্ষণ হচ্ছে...',
     siteStudySavedMsg: 'সাইট তথ্য সংরক্ষিত হয়েছে এবং আপনার ছবি ও উত্তর থেকে ইঙ্গিত হিসেবে ফলাফলে যোগ হয়েছে।',
-    siteHintsHeading: 'আপনার ছবি ও উত্তর থেকে ইঙ্গিত'
+    siteHintsHeading: 'আপনার ছবি ও উত্তর থেকে ইঙ্গিত',
+    voiceWalkHeading: 'লাইভ ভয়েস ওয়াক (Gemini Live — EN / HI / BN)',
+    voiceWalkIntro:
+      'ভয়েস ও ক্যামেরা দিয়ে এক ধাপ করে জমির অবস্থা দেখান (~২ মিনিটের ভিডিও অংশ নিজে থেকেই আবার যুক্ত হয়)। AI চাবি সব সময় সার্ভারে থাকে।',
+    voiceWalkQuotaLabel: 'আজকের ভয়েস ওয়াক',
+    startVoiceWalkBtn: 'লাইভ ভয়েস ওয়াক শুরু করুন',
+    connectingVoiceWalkBtn: 'লাইভ ভয়েস যুক্ত হচ্ছে...',
+    stopVoiceWalkBtn: 'ভয়েস ওয়াক থামান',
+    switchToTypedBtn: 'এই ধাপ থেকেই টাইপ ফর্মে যান',
+    voiceNextStepBtn: 'পরের ধাপ',
+    voiceSnapPhotoBtn: 'এই দিকের ছবি তুলুন',
+    voiceRetakeBanner: 'AI জানিয়েছে ছবিটি ঝাপসা বা অন্ধকার — আবার স্থির হয়ে দেখান।',
+    voiceReconnectingMsg: 'অসমাপ্ত ধাপ থেকে লাইভ ওয়াক আবার যুক্ত হচ্ছে...',
+    voiceSaveNoteBtn: 'শেষ উত্তর নোটে রাখুন',
+    voiceNotesHeading: 'সংরক্ষিত ভয়েস ওয়াক নোট',
+    voiceFallbackPrefix: 'এই ধাপে টাইপ ফর্ম খোলা হয়েছে:',
+    voiceCapReachedMsg: 'আজকের বিনামূল্যের ভয়েস ওয়াক সীমা (দিনে ৩টি) শেষ হয়েছে — ঠিক এই ধাপে টাইপ ফর্ম খোলা হলো।'
   }
 };

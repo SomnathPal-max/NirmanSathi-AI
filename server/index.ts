@@ -14,6 +14,7 @@ import {
   fetchAirQualityOpenMeteo,
   geocodeLocationOpenMeteo
 } from './siteStudy';
+import { mintLiveVoiceToken, type MintLiveTokenRequest } from './liveVoice';
 import {
   getPlanReadJob,
   readPlanWithGemini,
@@ -214,6 +215,16 @@ export function createApiRouter(rootDir = ROOT_DIR) {
     const photos = Array.isArray(body.photos) ? body.photos : [];
     const language: Lang = body.language === 'hi' || body.language === 'bn' ? body.language : 'en';
     const out = await analyzeSitePhotosWithGemini(photos, language);
+    res.json(out);
+  });
+
+  router.post('/live-voice/token', async (req, res) => {
+    const body = (req.body || {}) as MintLiveTokenRequest;
+    const out = await mintLiveVoiceToken(body);
+    if (!out.ok) {
+      res.status(out.statusCode).json(out);
+      return;
+    }
     res.json(out);
   });
 

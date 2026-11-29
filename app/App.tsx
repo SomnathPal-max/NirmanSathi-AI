@@ -816,6 +816,19 @@ export default function App() {
     }
   };
 
+  const handleConsumeVoiceWalk = async () => {
+    if (firebase?.configured && firebase.db && sessionUid) {
+      try {
+        const nextCounter = await incrementDailyCounter(firebase.db, sessionUid, 'voice_walk');
+        setCounter(nextCounter);
+        return;
+      } catch {
+        // Fallback to local counter increment below
+      }
+    }
+    setCounter((prev) => ({ ...prev, voiceWalksUsed: prev.voiceWalksUsed + 1 }));
+  };
+
   const projectLimitReached = !canCreateProject(projects.length, limits);
 
   return (
@@ -1292,6 +1305,8 @@ export default function App() {
             activeProject?.projectId || 'local_preview',
             limits.maxOpenMeteoLookupsPerProjectPerDay
           )}
+          voiceWalksUsed={counter.voiceWalksUsed}
+          maxVoiceWalksPerDay={limits.maxVoiceWalksPerDay}
           busySave={siteStudyBusySave}
           saveStatus={siteStudySaveStatus}
           onAddPhoto={handleAddSitePhoto}
@@ -1301,6 +1316,7 @@ export default function App() {
             setSiteStudy(updater);
           }}
           onRecordAirLookup={handleRecordAirLookup}
+          onConsumeVoiceWalk={handleConsumeVoiceWalk}
           onSaveStudy={handleSaveSiteStudy}
         />
         </>

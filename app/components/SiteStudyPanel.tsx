@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   AirQualityHint,
   CompassDirection8,
@@ -10,6 +10,7 @@ import type {
   SiteStudy,
   YesNoUnknown
 } from '../../contract/types';
+import { getLiveWalkStep, type LiveWalkStepId } from '../../rule-engine/liveWalk';
 import { buildSiteHintsList, computeSunPathSummary } from '../../rule-engine/siteHints';
 import type { Copy } from '../i18n';
 import {
@@ -17,6 +18,7 @@ import {
   geocodePlace,
   requestSitePhotoHints
 } from '../lib/siteStudyClient';
+import { VoiceWalkPanel } from './VoiceWalkPanel';
 
 interface SiteStudyPanelProps {
   t: Copy;
@@ -26,12 +28,15 @@ interface SiteStudyPanelProps {
   photos: SitePhotoRecord[];
   maxPhotos: number;
   canFetchAirToday: boolean;
+  voiceWalksUsed: number;
+  maxVoiceWalksPerDay: number;
   busySave: boolean;
   saveStatus: string | null;
   onAddPhoto: (slot: SitePhotoSlot, file: File) => Promise<void>;
   onRemovePhoto: (photoId: string) => Promise<void>;
   onChangeStudy: (updater: (prev: SiteStudy) => SiteStudy) => void;
   onRecordAirLookup: (airHint: AirQualityHint, updatedStudy: SiteStudy) => Promise<void>;
+  onConsumeVoiceWalk: () => Promise<void>;
   onSaveStudy: (studyToSave: SiteStudy) => Promise<void>;
 }
 
@@ -76,18 +81,72 @@ export function SiteStudyPanel({
   photos,
   maxPhotos,
   canFetchAirToday,
+  voiceWalksUsed,
+  maxVoiceWalksPerDay,
   busySave,
   saveStatus,
   onAddPhoto,
   onRemovePhoto,
   onChangeStudy,
   onRecordAirLookup,
+  onConsumeVoiceWalk,
   onSaveStudy
 }: SiteStudyPanelProps) {
   const [selectedSlot, setSelectedSlot] = useState<SitePhotoSlot>('west_side');
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [photoHintsBusy, setPhotoHintsBusy] = useState(false);
+
+  const [currentVoiceStepId, setCurrentVoiceStepId] = useState<LiveWalkStepId>('north_side');
+  const [manualCompletedSteps, setManualCompletedSteps] = useState<LiveWalkStepId[]>([]);
+  const [voiceFallbackBanner, setVoiceFallbackBanner] = useState<{
+    stepId: LiveWalkStepId;
+    reason: string;
+  } | null>(null);
+  const slotSelectRef = useRef<HTMLSelectElement | null>(null);
+  const quickQuestionsRef = useRef<HTMLDivElement | null>(null);
+
+  const completedVoiceSteps = useMemo(() => {
+    const photoSlotsDone = photos.map((p) => p.slot as LiveWalkStepId);
+    return Array.from(new Set([...photoSlotsDone, ...manualCompletedSteps]));
+  }, [photos, manualCompletedSteps]);
+
+  const handleMarkVoiceStepDone = (stepId: LiveWalkStepId) => {
+    setManualCompletedSteps((prev) => (prev.includes(stepId) ? prev : [...prev, stepId]));
+  };
+
+  const handleSaveVoiceNote = (formattedNote: string) => {
+    onChangeStudy((prev) => ({
+      ...prev,
+      voiceNotes: prev.voiceNotes.includes(formattedNote)
+        ? prev.voiceNotes
+        : [...prev.voiceNotes, formattedNote]
+    }));
+  };
+
+  const handleRemoveVoiceNote = (idx: number) => {
+    onChangeStudy((prev) => ({
+      ...prev,
+      voiceNotes: prev.voiceNotes.filter((_, i) => i !== idx)
+    }));
+  };
+
+  const handleSwitchToTypedAtStep = (stepId: LiveWalkStepId, reason: string) => {
+    setCurrentVoiceStepId(stepId);
+    setVoiceFallbackBanner({ stepId, reason });
+    const stepDef = getLiveWalkStep(stepId);
+    if (stepDef.slot) {
+      setSelectedSlot(stepDef.slot);
+      window.setTimeout(() => {
+        slotSelectRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        slotSelectRef.current?.focus();
+      }, 60);
+    } else {
+      window.setTimeout(() => {
+        quickQuestionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 60);
+    }
+  };
 
   const [newNoteText, setNewNoteText] = useState('');
   const [newNoteMustCheck, setNewNoteMustCheck] = useState(true);
@@ -359,6 +418,33 @@ export function SiteStudyPanel({
         </div>
       )}
 
+      <VoiceWalkPanel
+        t={t}
+        lang={lang}
+        voiceWalksUsed={voiceWalksUsed}
+        maxVoiceWalksPerDay={maxVoiceWalksPerDay}
+        voiceNotes={study.voiceNotes}
+        currentStepId={currentVoiceStepId}
+        completedSteps={completedVoiceSteps}
+        onSelectStep={setCurrentVoiceStepId}
+        onMarkStepDone={handleMarkVoiceStepDone}
+        onSaveVoiceNote={handleSaveVoiceNote}
+        onRemoveVoiceNote={handleRemoveVoiceNote}
+        onSnapSlotPhoto={onAddPhoto}
+        onConsumeVoiceWalk={onConsumeVoiceWalk}
+        onSwitchToTypedAtStep={handleSwitchToTypedAtStep}
+      />
+
+      {voiceFallbackBanner && (
+        <div className="warning-box" data-testid="voice-fallback-banner">
+          <strong>
+            {t.voiceFallbackPrefix} #{getLiveWalkStep(voiceFallbackBanner.stepId).order} (
+            {getLiveWalkStep(voiceFallbackBanner.stepId).label[lang]}):
+          </strong>{' '}
+          {voiceFallbackBanner.reason}
+        </div>
+      )}
+
       <div className="site-study-grid">
         {/* Left Column: Site Photos + 3 Quick Questions + Extra Environment Notes */}
         <div>
@@ -376,6 +462,7 @@ export function SiteStudyPanel({
                   {t.sitePhotoSlotLabel}
                 </label>
                 <select
+                  ref={slotSelectRef}
                   id="site-photo-slot"
                   className="input-text"
                   value={selectedSlot}
@@ -458,7 +545,7 @@ export function SiteStudyPanel({
           </div>
 
           {/* 3 Quick Questions */}
-          <div className="item-editor-card">
+          <div className="item-editor-card" ref={quickQuestionsRef}>
             <strong>{t.siteQuickQuestionsHeading}</strong>
 
             <div style={{ marginTop: 10 }}>
