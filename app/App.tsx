@@ -331,7 +331,9 @@ function OwnerWorkspaceApp() {
 
     fetch('/api/gemini-status')
       .then((r) => r.json())
-      .then((d) => setGeminiKeyConfigured(Boolean(d?.keyConfigured || d?.claudeConfigured)))
+      .then((d) =>
+        setGeminiKeyConfigured(Boolean(d?.keyConfigured || d?.claudeConfigured || d?.ollamaConfigured))
+      )
       .catch(() => setGeminiKeyConfigured(false));
 
     fetch('/api/limits')

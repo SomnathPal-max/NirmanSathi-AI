@@ -13,6 +13,7 @@ import {
   normalizeClaudeMediaType,
   resolveAiProviderKeys
 } from './claudeFallback';
+import { callOllamaStructuredChat, type OllamaConfig } from './ollamaFallback';
 
 export type PlanReaderModel =
   | 'gemini-3.8-flash'
@@ -554,16 +555,21 @@ function isDailyQuotaMessage(msgLower: string): boolean {
 
 /**
  * Calls free Gemini Interactions API first with structured output, falling back to
- * Anthropic Claude only when Gemini is unavailable/rate-limited and ANTHROPIC_API_KEY is set.
+ * Anthropic Claude, and then Ollama Cloud/custom endpoint if earlier providers fail.
  */
 export async function readPlanWithGemini(
   req: ReadPlanRequestBody,
   apiKey?: string,
-  claudeApiKey?: string
+  claudeApiKey?: string,
+  ollamaConfigOpt?: Partial<OllamaConfig> | string | null
 ): Promise<PlanReadResult> {
-  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+  const { geminiKey, claudeKey, ollamaConfig } = resolveAiProviderKeys(
+    apiKey,
+    claudeApiKey,
+    ollamaConfigOpt
+  );
 
-  if (!geminiKey && !claudeKey) {
+  if (!geminiKey && !claudeKey && !ollamaConfig) {
     return {
       ok: false,
       statusCode: 503,
@@ -721,7 +727,9 @@ export async function readPlanWithGemini(
     }
   }
 
-  // Last-resort fallback to Anthropic Claude strictly after Gemini has failed (or wasn't configured)
+  let claudeErrorResult: PlanReadResult | null = null;
+
+  // 2nd fallback: Anthropic Claude strictly after Gemini has failed (or wasn't configured)
   if (claudeKey) {
     console.log(`[planReader] Gemini unavailable, falling back to Anthropic Claude pages=${imageInputs.length}`);
     const claudeRes = await callClaudeStructuredTool({
@@ -763,20 +771,66 @@ export async function readPlanWithGemini(
       };
     }
 
-    if (claudeRes.errorCode === 'CLAUDE_CREDIT_EMPTY') {
+    claudeErrorResult =
+      claudeRes.errorCode === 'CLAUDE_CREDIT_EMPTY'
+        ? {
+            ok: false,
+            statusCode: 429,
+            errorCode: 'GEMINI_DAILY',
+            message: "Today's free AI limit is used up and the backup credit balance is exhausted."
+          }
+        : {
+            ok: false,
+            statusCode: claudeRes.statusCode,
+            errorCode: 'GEMINI_BUSY',
+            message: 'The AI helper is busy. Try again in about 2 minutes.'
+          };
+  }
+
+  // 3rd fallback: Ollama (Cloud on Render via OLLAMA_API_KEY, or custom OLLAMA_BASE_URL)
+  if (ollamaConfig) {
+    console.log(`[planReader] Trying Ollama backup (${ollamaConfig.baseUrl}) pages=${imageInputs.length}`);
+    const ollamaRes = await callOllamaStructuredChat({
+      config: ollamaConfig,
+      tier: 'plan',
+      prompt: promptText,
+      images: imageInputs.map((img) => img.data),
+      schema: PLAN_DATA_JSON_SCHEMA
+    });
+
+    if (ollamaRes.ok) {
+      const normalized = normalizeRawPlanData(ollamaRes.data, req);
+      const validation = validatePlanData(normalized);
+      if (!validation.ok) {
+        return {
+          ok: false,
+          statusCode: 422,
+          errorCode: 'UNREADABLE_PLAN',
+          message: 'We could not read this page clearly',
+          details: validation.errors
+        };
+      }
       return {
-        ok: false,
-        statusCode: 429,
-        errorCode: 'GEMINI_DAILY',
-        message: "Today's free AI limit is used up and the backup credit balance is exhausted."
+        ok: true,
+        modelUsed: ollamaRes.modelUsed,
+        planData: normalized,
+        rawTextLength: JSON.stringify(ollamaRes.data).length
       };
+    }
+
+    if (claudeErrorResult && claudeErrorResult.ok === false && claudeErrorResult.errorCode === 'GEMINI_DAILY') {
+      return claudeErrorResult;
     }
     return {
       ok: false,
-      statusCode: claudeRes.statusCode,
+      statusCode: ollamaRes.statusCode,
       errorCode: 'GEMINI_BUSY',
       message: 'The AI helper is busy. Try again in about 2 minutes.'
     };
+  }
+
+  if (claudeErrorResult) {
+    return claudeErrorResult;
   }
 
   const last = failures[failures.length - 1];
@@ -826,16 +880,21 @@ function pruneExpiredJobs(): void {
   }
 }
 
-/** Validates request synchronously and runs Gemini/Claude plan reading asynchronously to avoid proxy timeouts. */
+/** Validates request synchronously and runs Gemini/Claude/Ollama plan reading asynchronously to avoid proxy timeouts. */
 export function startPlanReadJob(
   req: ReadPlanRequestBody,
   apiKey?: string,
-  claudeApiKey?: string
+  claudeApiKey?: string,
+  ollamaConfigOpt?: Partial<OllamaConfig> | string | null
 ): { ok: true; job: PlanReadJob } | { ok: false; error: PlanReadResult } {
   pruneExpiredJobs();
-  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+  const { geminiKey, claudeKey, ollamaConfig } = resolveAiProviderKeys(
+    apiKey,
+    claudeApiKey,
+    ollamaConfigOpt
+  );
 
-  if (!geminiKey && !claudeKey) {
+  if (!geminiKey && !claudeKey && !ollamaConfig) {
     return {
       ok: false,
       error: {
@@ -869,7 +928,7 @@ export function startPlanReadJob(
   };
   PLAN_READ_JOBS.set(jobId, job);
 
-  readPlanWithGemini(req, apiKey, claudeApiKey)
+  readPlanWithGemini(req, apiKey, claudeApiKey, ollamaConfigOpt)
     .then((res) => {
       job.result = res;
       job.status = res.ok ? 'completed' : 'failed';

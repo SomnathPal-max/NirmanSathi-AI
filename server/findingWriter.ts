@@ -3,6 +3,7 @@ import type { Finding, Lang } from '../contract/types';
 import { containsBannedWord, validateFinding } from '../contract/validators';
 import { formatFindingsWithTemplate } from '../rule-engine/findingTemplates';
 import { callClaudeStructuredTool, resolveAiProviderKeys } from './claudeFallback';
+import { callOllamaStructuredChat, type OllamaConfig } from './ollamaFallback';
 
 export const FINDING_WRITER_MODEL = 'gemini-3.5-flash-lite';
 
@@ -94,7 +95,8 @@ export async function phraseFindingsWithGemini(
   findings: Finding[],
   language: Lang,
   apiKey?: string,
-  claudeApiKey?: string
+  claudeApiKey?: string,
+  ollamaConfigOpt?: Partial<OllamaConfig> | string | null
 ): Promise<PhraseFindingsResult> {
   const safeLanguage: Lang = language === 'hi' || language === 'bn' ? language : 'en';
   const templateFallback = formatFindingsWithTemplate(findings, safeLanguage);
@@ -103,9 +105,13 @@ export async function phraseFindingsWithGemini(
     return { ok: true, usedFallback: false, modelUsed: null, fallbackReason: null, findings: [] };
   }
 
-  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+  const { geminiKey, claudeKey, ollamaConfig } = resolveAiProviderKeys(
+    apiKey,
+    claudeApiKey,
+    ollamaConfigOpt
+  );
 
-  if (!geminiKey && !claudeKey) {
+  if (!geminiKey && !claudeKey && !ollamaConfig) {
     return {
       ok: true,
       usedFallback: true,
@@ -208,6 +214,22 @@ export async function phraseFindingsWithGemini(
     }
     if (!claudeRes.ok) {
       lastErrMsg = claudeRes.message;
+    }
+  }
+
+  // 3rd fallback: Ollama (Cloud on Render via OLLAMA_API_KEY, or custom OLLAMA_BASE_URL)
+  if (ollamaConfig) {
+    const ollamaRes = await callOllamaStructuredChat<{ items?: any[] }>({
+      config: ollamaConfig,
+      tier: 'fast',
+      prompt: buildPrompt(findings, safeLanguage),
+      schema: PHRASED_ITEMS_SCHEMA
+    });
+    if (ollamaRes.ok && Array.isArray(ollamaRes.data?.items)) {
+      return mergeValidatedItems(ollamaRes.data.items, ollamaRes.modelUsed);
+    }
+    if (!ollamaRes.ok) {
+      lastErrMsg = ollamaRes.message;
     }
   }
 

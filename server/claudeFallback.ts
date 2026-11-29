@@ -1,4 +1,5 @@
 import { PLAN_DATA_JSON_SCHEMA } from './planReader';
+import { resolveOllamaConfig, type OllamaConfig } from './ollamaFallback';
 
 export const CLAUDE_PLAN_MODELS = [
   'claude-sonnet-5-5',
@@ -56,16 +57,21 @@ export function resolveAnthropicApiKey(
 
 export function resolveAiProviderKeys(
   apiKey?: string,
-  claudeApiKey?: string
-): { geminiKey: string; claudeKey: string | null } {
+  claudeApiKey?: string,
+  ollamaConfig?: Partial<OllamaConfig> | string | null
+): { geminiKey: string; claudeKey: string | null; ollamaConfig: OllamaConfig | null } {
   const geminiKey =
     apiKey !== undefined
       ? String(apiKey).trim()
       : String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
-  // Passing apiKey === '' with omitted claudeApiKey explicitly disables both AI providers in tests.
-  const claudeKey =
-    apiKey === '' && claudeApiKey === undefined ? null : resolveAnthropicApiKey(claudeApiKey);
-  return { geminiKey, claudeKey };
+  // Passing apiKey === '' with omitted fallback arguments explicitly disables env fallbacks in tests.
+  const disableEnvFallbacks = apiKey === '' && claudeApiKey === undefined && ollamaConfig === undefined;
+  const claudeKey = disableEnvFallbacks ? null : resolveAnthropicApiKey(claudeApiKey);
+  const resolvedOllama =
+    disableEnvFallbacks || (apiKey === '' && claudeApiKey !== undefined && ollamaConfig === undefined)
+      ? null
+      : resolveOllamaConfig(ollamaConfig);
+  return { geminiKey, claudeKey, ollamaConfig: resolvedOllama };
 }
 
 export function normalizeClaudeMediaType(mimeType: string): ClaudeMediaType {

@@ -12,6 +12,7 @@ import {
 } from '../contract/types';
 import { resolveAnthropicApiKey } from './claudeFallback';
 import { phraseFindingsWithGemini } from './findingWriter';
+import { resolveOllamaConfig } from './ollamaFallback';
 import { phraseProposalsWithGemini } from './fixPhraser';
 import { InMemoryLocalShareStore } from './localShares';
 import {
@@ -132,7 +133,8 @@ export function createApiRouter(rootDir = ROOT_DIR) {
   router.get('/gemini-status', (_req, res) => {
     const keyConfigured = Boolean(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY);
     const claudeConfigured = Boolean(resolveAnthropicApiKey());
-    res.json({ keyConfigured, claudeConfigured });
+    const ollamaConfigured = Boolean(resolveOllamaConfig());
+    res.json({ keyConfigured, claudeConfigured, ollamaConfigured });
   });
 
   router.get('/limits', (_req, res) => {

@@ -6,6 +6,7 @@ import {
   normalizeClaudeMediaType,
   resolveAiProviderKeys
 } from './claudeFallback';
+import { callOllamaStructuredChat, type OllamaConfig } from './ollamaFallback';
 
 export type GeocodeResult =
   | { ok: true; results: ResolvedLocation[] }
@@ -137,11 +138,16 @@ export async function analyzeSitePhotosWithGemini(
   photos: SitePhotoRecord[],
   language: Lang,
   apiKey?: string,
-  claudeApiKey?: string
+  claudeApiKey?: string,
+  ollamaConfigOpt?: Partial<OllamaConfig> | string | null
 ): Promise<{ ok: true; hints: string[]; usedAi: boolean }> {
-  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
+  const { geminiKey, claudeKey, ollamaConfig } = resolveAiProviderKeys(
+    apiKey,
+    claudeApiKey,
+    ollamaConfigOpt
+  );
 
-  if (!photos.length || (!geminiKey && !claudeKey)) {
+  if (!photos.length || (!geminiKey && !claudeKey && !ollamaConfig)) {
     return { ok: true, hints: [], usedAi: false };
   }
 
@@ -225,6 +231,23 @@ RULES:
     if (claudeRes.ok) {
       const safeHints = filterSafeHints(
         Array.isArray(claudeRes.data?.hints) ? claudeRes.data.hints : []
+      );
+      return { ok: true, hints: safeHints, usedAi: safeHints.length > 0 };
+    }
+  }
+
+  if (ollamaConfig) {
+    const slotOrderNote = parsedImages.map((p, idx) => `Image ${idx + 1}: ${p.slot}`).join(', ');
+    const ollamaRes = await callOllamaStructuredChat<{ hints?: string[] }>({
+      config: ollamaConfig,
+      tier: 'fast',
+      prompt: `${promptText}\nPhoto order: ${slotOrderNote}`,
+      images: parsedImages.map((p) => p.base64Data),
+      schema: HINTS_SCHEMA
+    });
+    if (ollamaRes.ok) {
+      const safeHints = filterSafeHints(
+        Array.isArray(ollamaRes.data?.hints) ? ollamaRes.data.hints : []
       );
       return { ok: true, hints: safeHints, usedAi: safeHints.length > 0 };
     }

@@ -2,6 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import type { FixProposal, Lang } from '../contract/types';
 import { containsBannedWord } from '../contract/validators';
 import { callClaudeStructuredTool, resolveAiProviderKeys } from './claudeFallback';
+import { callOllamaStructuredChat, type OllamaConfig } from './ollamaFallback';
 
 const MODEL = 'gemini-3.5-flash-lite';
 
@@ -49,10 +50,15 @@ export async function phraseProposalsWithGemini(
   proposals: FixProposal[],
   lang: Lang,
   apiKey?: string,
-  claudeApiKey?: string
+  claudeApiKey?: string,
+  ollamaConfigOpt?: Partial<OllamaConfig> | string | null
 ): Promise<{ ok: true; usedFallback: boolean; proposals: FixProposal[] }> {
-  const { geminiKey, claudeKey } = resolveAiProviderKeys(apiKey, claudeApiKey);
-  if (!proposals.length || (!geminiKey && !claudeKey)) {
+  const { geminiKey, claudeKey, ollamaConfig } = resolveAiProviderKeys(
+    apiKey,
+    claudeApiKey,
+    ollamaConfigOpt
+  );
+  if (!proposals.length || (!geminiKey && !claudeKey && !ollamaConfig)) {
     return { ok: true, usedFallback: true, proposals };
   }
 
@@ -138,6 +144,18 @@ INPUT: ${JSON.stringify(payload)}`;
     });
     if (claudeRes.ok && Array.isArray(claudeRes.data?.items)) {
       return applyValidatedItems(claudeRes.data.items);
+    }
+  }
+
+  if (ollamaConfig) {
+    const ollamaRes = await callOllamaStructuredChat<{ items?: any[] }>({
+      config: ollamaConfig,
+      tier: 'fast',
+      prompt: promptText,
+      schema: PROPOSAL_SCHEMA
+    });
+    if (ollamaRes.ok && Array.isArray(ollamaRes.data?.items)) {
+      return applyValidatedItems(ollamaRes.data.items);
     }
   }
 
