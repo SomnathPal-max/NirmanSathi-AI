@@ -206,6 +206,23 @@ export interface Copy {
   compareTargetLabel: string;
   compareNoDiffMsg: string;
   originalKeptNote: string;
+  // Step 10: 3D viewer, sun slider, before/after & preview walkthrough
+  viewer3dHeading: string;
+  viewer3dIntro: string;
+  viewer3dLockedBanner: string;
+  viewer3dBeforeBtn: string;
+  viewer3dAfterBtn: string;
+  viewer3dRoomsCount: string;
+  viewer3dDoorsCount: string;
+  viewer3dWindowsCount: string;
+  viewer3dHeightLabel: string;
+  sunSliderLabel: string;
+  viewer3dResetViewBtn: string;
+  walkthroughNotice: string;
+  recordWalkthroughBtn: string;
+  recordingWalkthroughBtn: string;
+  downloadWalkthroughBtn: string;
+  unsupportedRecordingMsg: string;
 }
 
 export const COPY: Record<Lang, Copy> = {
@@ -425,7 +442,25 @@ export const COPY: Record<Lang, Copy> = {
     compareBaseLabel: 'Compare from older version',
     compareTargetLabel: 'Compare with version',
     compareNoDiffMsg: 'No measurement differences between these two versions.',
-    originalKeptNote: 'v1 original stays untouched permanently.'
+    originalKeptNote: 'v1 original stays untouched permanently.',
+    viewer3dHeading: '3D Model, Sun Slider & Preview Walkthrough',
+    viewer3dIntro:
+      'Built deterministically from your confirmed plan measurements (walls, floor slabs, door/window cutouts, and height from rule/plan data — never AI drawn).',
+    viewer3dLockedBanner: 'Confirm your measurements above before the 3D house viewer is shown.',
+    viewer3dBeforeBtn: 'Before (Original)',
+    viewer3dAfterBtn: 'After (Current)',
+    viewer3dRoomsCount: 'Rooms',
+    viewer3dDoorsCount: 'Doors',
+    viewer3dWindowsCount: 'Windows',
+    viewer3dHeightLabel: 'Floor height',
+    sunSliderLabel: 'Sun time slider',
+    viewer3dResetViewBtn: 'Reset 3D view',
+    walkthroughNotice: 'preview walkthrough (deterministic camera path from confirmed plan — not AI video)',
+    recordWalkthroughBtn: 'Record preview walkthrough (~15s)',
+    recordingWalkthroughBtn: 'Recording preview walkthrough (~15s)...',
+    downloadWalkthroughBtn: 'Download walkthrough video',
+    unsupportedRecordingMsg:
+      'This browser cannot record video directly from a 3D canvas (e.g., iOS Safari lacks captureStream) — interactive 3D view still works above.'
   },
   hi: {
     title: 'निर्माणसाथी',
@@ -642,7 +677,25 @@ export const COPY: Record<Lang, Copy> = {
     compareBaseLabel: 'पुराने संस्करण से तुलना करें',
     compareTargetLabel: 'नए संस्करण से तुलना करें',
     compareNoDiffMsg: 'इन दोनों संस्करणों के माप में कोई अंतर नहीं है।',
-    originalKeptNote: 'मूल v1 बिना बदले इतिहास में हमेशा बना रहता है।'
+    originalKeptNote: 'मूल v1 बिना बदले इतिहास में हमेशा बना रहता है।',
+    viewer3dHeading: '3D मॉडल, धूप स्लाइडर और प्रीव्यू वॉकथ्रू',
+    viewer3dIntro:
+      'यह 3D घर केवल आपके पुष्ट माप से बना है (दीवारें, फ़र्श, दरवाज़े/खिड़की के कटआउट और नियम/नक़्शे की ऊँचाई — AI द्वारा चित्रित नहीं)।',
+    viewer3dLockedBanner: '3D मॉडल देखने के लिए ऊपर माप की पुष्टि करें।',
+    viewer3dBeforeBtn: 'पहले (मूल v1)',
+    viewer3dAfterBtn: 'बाद में (नया संस्करण)',
+    viewer3dRoomsCount: 'कमरे',
+    viewer3dDoorsCount: 'दरवाज़े',
+    viewer3dWindowsCount: 'खिड़कियाँ',
+    viewer3dHeightLabel: 'मंज़िल ऊँचाई',
+    sunSliderLabel: 'धूप का समय स्लाइडर',
+    viewer3dResetViewBtn: '3D दृश्य रीसेट करें',
+    walkthroughNotice: 'preview walkthrough (पुष्ट नक़्शे से बना कैमरा वॉक — AI वीडियो नहीं)',
+    recordWalkthroughBtn: 'प्रीव्यू वॉकथ्रू रिकॉर्ड करें (~15 सेकंड)',
+    recordingWalkthroughBtn: 'प्रीव्यू वॉकथ्रू रिकॉर्ड हो रहा है (~15s)...',
+    downloadWalkthroughBtn: 'वॉकथ्रू वीडियो डाउनलोड करें',
+    unsupportedRecordingMsg:
+      'यह ब्राउज़र 3D कैनवास से सीधे वीडियो रिकॉर्ड नहीं कर सकता (जैसे कुछ मोबाइल ब्राउज़र में captureStream नहीं होता) — ऊपर 3D दृश्य फिर भी काम करता है।'
   },
   bn: {
     title: 'নির্মাণসাথী',
@@ -859,6 +912,24 @@ export const COPY: Record<Lang, Copy> = {
     compareBaseLabel: 'আগের সংস্করণ থেকে তুলনা',
     compareTargetLabel: 'নতুন সংস্করণ',
     compareNoDiffMsg: 'এই দুটি সংস্করণের মাপে কোনো পার্থক্য নেই।',
-    originalKeptNote: 'মূল v1 ইতিহাসে চিরকাল অপরিবর্তিত থাকে।'
+    originalKeptNote: 'মূল v1 ইতিহাসে চিরকাল অপরিবর্তিত থাকে।',
+    viewer3dHeading: '3D মডেল, রোদ স্লাইডার ও প্রিভিউ ওয়াকথ্রু',
+    viewer3dIntro:
+      'এই 3D ঘর কেবল আপনার নিশ্চিত করা মাপ থেকে তৈরি (দেয়াল, মেঝে, দরজা/জানালার কাটা অংশ ও নিয়ম/নকশার উচ্চতা — AI দিয়ে আঁকা নয়)।',
+    viewer3dLockedBanner: '3D মডেল দেখতে হলে আগে ওপরের মাপ নিশ্চিত করুন।',
+    viewer3dBeforeBtn: 'আগে (মূল v1)',
+    viewer3dAfterBtn: 'পরে (বর্তমান)',
+    viewer3dRoomsCount: 'ঘর',
+    viewer3dDoorsCount: 'দরজা',
+    viewer3dWindowsCount: 'জানালা',
+    viewer3dHeightLabel: 'তলার উচ্চতা',
+    sunSliderLabel: 'রোদের সময় স্লাইডার',
+    viewer3dResetViewBtn: '3D দৃশ্য রিসেট করুন',
+    walkthroughNotice: 'preview walkthrough (নিশ্চিত নকশা থেকে তৈরি ক্যামেরা পথ — AI ভিডিও নয়)',
+    recordWalkthroughBtn: 'প্রিভিউ ওয়াকথ্রু রেকর্ড করুন (~১৫ সেকেন্ড)',
+    recordingWalkthroughBtn: 'প্রিভিউ ওয়াকথ্রু রেকর্ড হচ্ছে (~15s)...',
+    downloadWalkthroughBtn: 'ওয়াকথ্রু ভিডিও ডাউনলোড করুন',
+    unsupportedRecordingMsg:
+      'এই ব্রাউজারে 3D ক্যানভাস থেকে সরাসরি ভিডিও রেকর্ড করা যায় না (যেমন কিছু মোবাইল ব্রাউজারে captureStream থাকে না) — তবুও ওপরের 3D দৃশ্য কাজ করে।'
   }
 };

@@ -24,6 +24,7 @@ import {
 } from '../rule-engine';
 import { loadKnowledgeSetInBrowser } from '../rule-engine/knowledgeBrowser';
 import { FixesPanel } from './components/FixesPanel';
+import { HouseViewer3D } from '../viewer-3d/HouseViewer3D';
 import { PlanConfirmPanel } from './components/PlanConfirmPanel';
 import { RuleCheckPanel } from './components/RuleCheckPanel';
 import { SiteStudyPanel } from './components/SiteStudyPanel';
@@ -1490,6 +1491,19 @@ export default function App() {
           onAcceptProposal={handleAcceptProposal}
           onRejectProposal={handleRejectProposal}
           onUndoLastVersion={handleUndoLastVersion}
+        />
+
+        <HouseViewer3D
+          t={t}
+          lang={lang}
+          versions={versions}
+          knowledgeDefaultFloorHeightM={
+            loadKnowledgeSetInBrowser(
+              activeLocationEdit || activeProject?.uploadLocation || activeProject?.city || city
+            ).defaultFloorHeightM
+          }
+          lat={siteStudy?.location?.lat ?? 22.5726}
+          lng={siteStudy?.location?.lng ?? 88.3639}
         />
         </>
       )}
